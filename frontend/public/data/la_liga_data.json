@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-28T23:54:37.933130+00:00",
+  "updatedAt": "2026-11-29T06:30:35.882995+00:00",
   "season": "2026",
   "matchday": 14,
   "seasonStart": "2026-08-16",
@@ -37,7 +37,7 @@
     {
       "position": 2,
       "playedGames": 14,
-      "form": "WLWWW",
+      "form": "WWLWW",
       "won": 11,
       "draw": 1,
       "lost": 2,
@@ -58,7 +58,7 @@
     {
       "position": 3,
       "playedGames": 14,
-      "form": "WWWWW",
+      "form": "LWWWW",
       "won": 11,
       "draw": 0,
       "lost": 3,
@@ -79,7 +79,7 @@
     {
       "position": 4,
       "playedGames": 14,
-      "form": "DWWDL",
+      "form": "LDWWD",
       "won": 8,
       "draw": 3,
       "lost": 3,
@@ -142,7 +142,7 @@
     {
       "position": 7,
       "playedGames": 13,
-      "form": "LDWWL",
+      "form": "WLDWW",
       "won": 5,
       "draw": 4,
       "lost": 4,
@@ -163,7 +163,7 @@
     {
       "position": 8,
       "playedGames": 14,
-      "form": "WDLDL",
+      "form": "WWDLD",
       "won": 5,
       "draw": 4,
       "lost": 5,
@@ -268,7 +268,7 @@
     {
       "position": 13,
       "playedGames": 13,
-      "form": "LLWLD",
+      "form": "WLLWL",
       "won": 4,
       "draw": 3,
       "lost": 6,
@@ -394,7 +394,7 @@
     {
       "position": 19,
       "playedGames": 14,
-      "form": "DLLWD",
+      "form": "LDLLW",
       "won": 2,
       "draw": 5,
       "lost": 7,
@@ -415,7 +415,7 @@
     {
       "position": 20,
       "playedGames": 14,
-      "form": "LLLDL",
+      "form": "LLLLD",
       "won": 0,
       "draw": 5,
       "lost": 9,
@@ -436,9 +436,25 @@
   ],
   "results": [
     {
+      "id": 564762,
+      "utcDate": "2026-11-28T20:00:00Z",
+      "status": "FINISHED",
+      "matchday": 14,
+      "homeId": 86,
+      "homeName": "Real Madrid",
+      "homeCrest": "https://sportsrc.org/img/score/86.png",
+      "awayId": 263,
+      "awayName": "Alavés",
+      "awayCrest": "https://sportsrc.org/img/score/263.png",
+      "homeGoals": 1,
+      "awayGoals": 2,
+      "winner": "AWAY_TEAM",
+      "live": false
+    },
+    {
       "id": 564759,
       "utcDate": "2026-11-28T17:30:00Z",
-      "status": "IN_PLAY",
+      "status": "FINISHED",
       "matchday": 14,
       "homeId": 285,
       "homeName": "Elche",
@@ -446,10 +462,42 @@
       "awayId": 78,
       "awayName": "Atleti",
       "awayCrest": "https://sportsrc.org/img/score/78.png",
-      "homeGoals": 1,
-      "awayGoals": 2,
+      "homeGoals": 2,
+      "awayGoals": 3,
       "winner": "AWAY_TEAM",
-      "live": true
+      "live": false
+    },
+    {
+      "id": 564767,
+      "utcDate": "2026-11-28T15:15:00Z",
+      "status": "FINISHED",
+      "matchday": 14,
+      "homeId": 84,
+      "homeName": "Málaga",
+      "homeCrest": "https://sportsrc.org/img/score/84.png",
+      "awayId": 77,
+      "awayName": "Athletic",
+      "awayCrest": "https://sportsrc.org/img/score/77.png",
+      "homeGoals": 3,
+      "awayGoals": 4,
+      "winner": "AWAY_TEAM",
+      "live": false
+    },
+    {
+      "id": 564760,
+      "utcDate": "2026-11-28T13:00:00Z",
+      "status": "FINISHED",
+      "matchday": 14,
+      "homeId": 90,
+      "homeName": "Real Betis",
+      "homeCrest": "https://sportsrc.org/img/score/90.png",
+      "awayId": 87,
+      "awayName": "Rayo Vallecano",
+      "awayCrest": "https://sportsrc.org/img/score/87.png",
+      "homeGoals": 0,
+      "awayGoals": 1,
+      "winner": "AWAY_TEAM",
+      "live": false
     },
     {
       "id": 564765,
