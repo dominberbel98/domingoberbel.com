@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-29T22:35:20.819127+00:00",
+  "updatedAt": "2026-11-30T04:02:14.636950+00:00",
   "season": "2026",
   "matchday": 14,
   "seasonStart": "2026-08-16",
@@ -16,7 +16,7 @@
     {
       "position": 1,
       "playedGames": 14,
-      "form": "WWWLW",
+      "form": "WWWWL",
       "won": 13,
       "draw": 0,
       "lost": 1,
@@ -100,7 +100,7 @@
     {
       "position": 5,
       "playedGames": 14,
-      "form": "DDLWL",
+      "form": "WDDLW",
       "won": 6,
       "draw": 4,
       "lost": 4,
@@ -121,7 +121,7 @@
     {
       "position": 6,
       "playedGames": 14,
-      "form": "LWLWW",
+      "form": "LLWLW",
       "won": 7,
       "draw": 1,
       "lost": 6,
@@ -205,7 +205,7 @@
     {
       "position": 10,
       "playedGames": 14,
-      "form": "LWLWD",
+      "form": "WLWLW",
       "won": 5,
       "draw": 3,
       "lost": 6,
@@ -226,7 +226,7 @@
     {
       "position": 11,
       "playedGames": 14,
-      "form": "WDLLW",
+      "form": "DWDLL",
       "won": 4,
       "draw": 4,
       "lost": 6,
@@ -268,7 +268,7 @@
     {
       "position": 13,
       "playedGames": 14,
-      "form": "LDWLD",
+      "form": "LLDWL",
       "won": 3,
       "draw": 6,
       "lost": 5,
@@ -310,7 +310,7 @@
     {
       "position": 15,
       "playedGames": 14,
-      "form": "LDLDW",
+      "form": "LLDLD",
       "won": 2,
       "draw": 7,
       "lost": 5,
@@ -331,7 +331,7 @@
     {
       "position": 16,
       "playedGames": 14,
-      "form": "WLWLD",
+      "form": "DWLWL",
       "won": 3,
       "draw": 4,
       "lost": 7,
@@ -435,6 +435,70 @@
     }
   ],
   "results": [
+    {
+      "id": 564764,
+      "utcDate": "2026-11-29T20:00:00Z",
+      "status": "FINISHED",
+      "matchday": 14,
+      "homeId": 92,
+      "homeName": "Real Sociedad",
+      "homeCrest": "https://sportsrc.org/img/score/92.png",
+      "awayId": 559,
+      "awayName": "Sevilla FC",
+      "awayCrest": "https://sportsrc.org/img/score/559.png",
+      "homeGoals": 2,
+      "awayGoals": 4,
+      "winner": "AWAY_TEAM",
+      "live": false
+    },
+    {
+      "id": 564758,
+      "utcDate": "2026-11-29T17:30:00Z",
+      "status": "FINISHED",
+      "matchday": 14,
+      "homeId": 558,
+      "homeName": "Celta",
+      "homeCrest": "https://sportsrc.org/img/score/558.png",
+      "awayId": 94,
+      "awayName": "Villarreal",
+      "awayCrest": "https://sportsrc.org/img/score/94.png",
+      "homeGoals": 1,
+      "awayGoals": 2,
+      "winner": "AWAY_TEAM",
+      "live": false
+    },
+    {
+      "id": 564766,
+      "utcDate": "2026-11-29T15:15:00Z",
+      "status": "FINISHED",
+      "matchday": 14,
+      "homeId": 560,
+      "homeName": "Deportivo",
+      "homeCrest": "https://sportsrc.org/img/score/560.png",
+      "awayId": 81,
+      "awayName": "Barça",
+      "awayCrest": "https://sportsrc.org/img/score/81.png",
+      "homeGoals": 1,
+      "awayGoals": 5,
+      "winner": "AWAY_TEAM",
+      "live": false
+    },
+    {
+      "id": 564761,
+      "utcDate": "2026-11-29T13:00:00Z",
+      "status": "FINISHED",
+      "matchday": 14,
+      "homeId": 95,
+      "homeName": "Valencia",
+      "homeCrest": "https://sportsrc.org/img/score/95.png",
+      "awayId": 79,
+      "awayName": "Osasuna",
+      "awayCrest": "https://sportsrc.org/img/score/79.png",
+      "homeGoals": 1,
+      "awayGoals": 1,
+      "winner": "DRAW",
+      "live": false
+    },
     {
       "id": 564762,
       "utcDate": "2026-11-28T20:00:00Z",
