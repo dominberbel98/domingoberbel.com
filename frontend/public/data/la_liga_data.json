@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-04T22:07:55.245906+00:00",
+  "updatedAt": "2026-12-05T03:45:48.055348+00:00",
   "season": "2026",
   "matchday": 23,
   "seasonStart": "2026-08-16",
@@ -142,13 +142,13 @@
     {
       "position": 7,
       "playedGames": 15,
-      "form": "WWDLD",
+      "form": "DWWDL",
       "won": 5,
       "draw": 5,
       "lost": 5,
       "points": 20,
-      "goalsFor": 21,
-      "goalsAgainst": 20,
+      "goalsFor": 22,
+      "goalsAgainst": 21,
       "goalDifference": 1,
       "teamId": 263,
       "teamName": "Deportivo Alavés",
@@ -226,13 +226,13 @@
     {
       "position": 11,
       "playedGames": 15,
-      "form": "DWDWL",
+      "form": "DDWDW",
       "won": 4,
       "draw": 5,
       "lost": 6,
       "points": 17,
-      "goalsFor": 15,
-      "goalsAgainst": 15,
+      "goalsFor": 16,
+      "goalsAgainst": 16,
       "goalDifference": 0,
       "teamId": 80,
       "teamName": "RCD Espanyol de Barcelona",
@@ -438,7 +438,7 @@
     {
       "id": 564770,
       "utcDate": "2026-12-04T20:00:00Z",
-      "status": "IN_PLAY",
+      "status": "FINISHED",
       "matchday": 15,
       "homeId": 263,
       "homeName": "Alavés",
@@ -449,7 +449,7 @@
       "homeGoals": 2,
       "awayGoals": 2,
       "winner": "DRAW",
-      "live": true
+      "live": false
     },
     {
       "id": 564857,
