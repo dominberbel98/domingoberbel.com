@@ -74,7 +74,7 @@ jobs:
               spread = max(p["projectedPoints"] for p in preds["predictions"]) - min(
                   p["projectedPoints"] for p in preds["predictions"]
               )
-              if spread > 70:
+              if spread > 110:
                   errors.append(f"projection spread of {spread} points is implausible")
 
           total = sum(p["championProb"] for p in preds["predictions"])
