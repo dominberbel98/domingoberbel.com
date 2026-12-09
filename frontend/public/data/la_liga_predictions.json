@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T13:46:32.095023+00:00",
+  "updatedAt": "2026-12-09T23:14:26.872144+00:00",
   "season": "2026",
   "matchday": 23,
   "totalMatches": 38,
@@ -9,14 +9,14 @@
   "lowConfidence": false,
   "model": "XGBoost + Monte Carlo Poisson",
   "xgbFeatureImportance": {
-    "ppg": 0.37,
-    "winRate": 0.256,
-    "drawRate": 0.001,
-    "lossRate": 0.011,
-    "gfPerGame": 0.006,
-    "gaPerGame": 0.036,
-    "gdPerGame": 0.002,
-    "points": 0.317,
+    "ppg": 0.361,
+    "winRate": 0.077,
+    "drawRate": 0.131,
+    "lossRate": 0.0,
+    "gfPerGame": 0.42,
+    "gaPerGame": 0.011,
+    "gdPerGame": 0.0,
+    "points": 0.0,
     "goalDifference": 0.0
   },
   "predictions": [
@@ -29,28 +29,28 @@
       "played": 16,
       "remaining": 22,
       "projectedPoints": 93.9,
-      "projectedGF": 125.9,
-      "projectedGA": 46.3,
+      "projectedGF": 126.0,
+      "projectedGA": 46.4,
       "mc": {
-        "pointsMean": 98.8,
-        "pointsStd": 4.9,
-        "pointsMin": 81,
+        "pointsMean": 98.9,
+        "pointsStd": 5.1,
+        "pointsMin": 80,
         "pointsMax": 111,
         "pointsP10": 92,
         "pointsP90": 105,
-        "gfMean": 135.0,
-        "gaMean": 44.9
+        "gfMean": 134.9,
+        "gaMean": 44.6
       },
       "championProb": 98.1,
       "mostGoalsProb": 100.0,
       "mostConcededProb": 0.0,
-      "leastConcededProb": 7.7,
+      "leastConcededProb": 9.6,
       "xgbZone": {
-        "champions": 87.8,
-        "conference": 3.3,
-        "europa": 5.2,
-        "mid": 1.7,
-        "relegation": 2.1
+        "champions": 85.7,
+        "conference": 2.5,
+        "europa": 8.5,
+        "mid": 1.8,
+        "relegation": 1.5
       }
     },
     {
@@ -62,28 +62,28 @@
       "played": 16,
       "remaining": 22,
       "projectedPoints": 79.4,
-      "projectedGF": 84.3,
+      "projectedGF": 84.4,
       "projectedGA": 39.1,
       "mc": {
-        "pointsMean": 83.7,
-        "pointsStd": 5.7,
+        "pointsMean": 83.6,
+        "pointsStd": 5.9,
         "pointsMin": 65,
-        "pointsMax": 99,
+        "pointsMax": 100,
         "pointsP10": 76,
         "pointsP90": 91,
-        "gfMean": 87.9,
-        "gaMean": 36.7
+        "gfMean": 88.0,
+        "gaMean": 36.6
       },
       "championProb": 1.8,
       "mostGoalsProb": 0.0,
       "mostConcededProb": 0.0,
-      "leastConcededProb": 68.0,
+      "leastConcededProb": 64.7,
       "xgbZone": {
-        "champions": 87.8,
-        "conference": 3.3,
-        "europa": 5.2,
-        "mid": 1.7,
-        "relegation": 2.1
+        "champions": 85.7,
+        "conference": 2.5,
+        "europa": 8.5,
+        "mid": 1.8,
+        "relegation": 1.5
       }
     },
     {
@@ -96,27 +96,27 @@
       "remaining": 22,
       "projectedPoints": 74.0,
       "projectedGF": 77.1,
-      "projectedGA": 49.9,
+      "projectedGA": 50.0,
       "mc": {
-        "pointsMean": 74.4,
+        "pointsMean": 74.3,
         "pointsStd": 6.1,
         "pointsMin": 57,
-        "pointsMax": 95,
-        "pointsP10": 67,
+        "pointsMax": 92,
+        "pointsP10": 66,
         "pointsP90": 82,
-        "gfMean": 79.5,
-        "gaMean": 48.6
+        "gfMean": 79.6,
+        "gaMean": 49.0
       },
       "championProb": 0.1,
       "mostGoalsProb": 0.0,
       "mostConcededProb": 0.0,
-      "leastConcededProb": 1.4,
+      "leastConcededProb": 1.3,
       "xgbZone": {
-        "champions": 87.8,
-        "conference": 3.3,
-        "europa": 5.2,
-        "mid": 1.7,
-        "relegation": 2.1
+        "champions": 85.7,
+        "conference": 2.5,
+        "europa": 8.5,
+        "mid": 1.8,
+        "relegation": 1.5
       }
     },
     {
@@ -128,28 +128,61 @@
       "played": 15,
       "remaining": 23,
       "projectedPoints": 70.1,
-      "projectedGF": 65.7,
-      "projectedGA": 56.2,
+      "projectedGF": 65.8,
+      "projectedGA": 56.3,
       "mc": {
-        "pointsMean": 65.2,
-        "pointsStd": 6.6,
-        "pointsMin": 46,
-        "pointsMax": 87,
-        "pointsP10": 57,
-        "pointsP90": 74,
-        "gfMean": 66.8,
+        "pointsMean": 65.5,
+        "pointsStd": 6.2,
+        "pointsMin": 40,
+        "pointsMax": 84,
+        "pointsP10": 58,
+        "pointsP90": 73,
+        "gfMean": 67.1,
         "gaMean": 56.4
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
       "mostConcededProb": 0.0,
-      "leastConcededProb": 0.1,
+      "leastConcededProb": 0.0,
       "xgbZone": {
-        "champions": 87.8,
-        "conference": 3.3,
-        "europa": 5.2,
-        "mid": 1.7,
-        "relegation": 2.1
+        "champions": 85.6,
+        "conference": 3.0,
+        "europa": 7.5,
+        "mid": 2.1,
+        "relegation": 1.8
+      }
+    },
+    {
+      "teamName": "Athletic Club",
+      "teamShortName": "Athletic",
+      "teamCrest": "https://sportsrc.org/img/score/77.png",
+      "currentPosition": 6,
+      "currentPoints": 23,
+      "played": 15,
+      "remaining": 23,
+      "projectedPoints": 56.8,
+      "projectedGF": 62.0,
+      "projectedGA": 44.9,
+      "mc": {
+        "pointsMean": 61.7,
+        "pointsStd": 6.4,
+        "pointsMin": 42,
+        "pointsMax": 81,
+        "pointsP10": 53,
+        "pointsP90": 70,
+        "gfMean": 62.5,
+        "gaMean": 43.4
+      },
+      "championProb": 0.0,
+      "mostGoalsProb": 0.0,
+      "mostConcededProb": 0.0,
+      "leastConcededProb": 10.5,
+      "xgbZone": {
+        "champions": 8.6,
+        "conference": 11.8,
+        "europa": 64.2,
+        "mid": 8.0,
+        "relegation": 7.3
       }
     },
     {
@@ -161,94 +194,61 @@
       "played": 15,
       "remaining": 23,
       "projectedPoints": 60.6,
-      "projectedGF": 67.6,
-      "projectedGA": 58.1,
+      "projectedGF": 67.7,
+      "projectedGA": 58.2,
       "mc": {
         "pointsMean": 60.5,
-        "pointsStd": 6.6,
+        "pointsStd": 6.4,
         "pointsMin": 43,
-        "pointsMax": 83,
+        "pointsMax": 79,
         "pointsP10": 52,
         "pointsP90": 69,
-        "gfMean": 69.0,
-        "gaMean": 58.2
+        "gfMean": 68.8,
+        "gaMean": 58.0
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
       "mostConcededProb": 0.0,
-      "leastConcededProb": 0.1,
+      "leastConcededProb": 0.0,
       "xgbZone": {
-        "champions": 7.4,
-        "conference": 12.8,
-        "europa": 65.1,
-        "mid": 6.5,
-        "relegation": 8.2
-      }
-    },
-    {
-      "teamName": "Athletic Club",
-      "teamShortName": "Athletic",
-      "teamCrest": "https://sportsrc.org/img/score/77.png",
-      "currentPosition": 8,
-      "currentPoints": 20,
-      "played": 14,
-      "remaining": 24,
-      "projectedPoints": 53.8,
-      "projectedGF": 55.2,
-      "projectedGA": 47.2,
-      "mc": {
-        "pointsMean": 56.6,
-        "pointsStd": 6.6,
-        "pointsMin": 38,
-        "pointsMax": 79,
-        "pointsP10": 48,
-        "pointsP90": 65,
-        "gfMean": 55.1,
-        "gaMean": 45.7
-      },
-      "championProb": 0.0,
-      "mostGoalsProb": 0.0,
-      "mostConcededProb": 0.0,
-      "leastConcededProb": 7.2,
-      "xgbZone": {
-        "champions": 0.9,
-        "conference": 1.5,
-        "europa": 0.9,
-        "mid": 95.8,
-        "relegation": 1.0
+        "champions": 8.0,
+        "conference": 13.1,
+        "europa": 61.6,
+        "mid": 9.3,
+        "relegation": 8.1
       }
     },
     {
       "teamName": "Villarreal CF",
       "teamShortName": "Villarreal",
       "teamCrest": "https://sportsrc.org/img/score/94.png",
-      "currentPosition": 7,
+      "currentPosition": 8,
       "currentPoints": 21,
       "played": 15,
       "remaining": 23,
       "projectedPoints": 53.0,
-      "projectedGF": 60.0,
-      "projectedGA": 52.4,
+      "projectedGF": 60.1,
+      "projectedGA": 52.5,
       "mc": {
-        "pointsMean": 55.6,
-        "pointsStd": 6.2,
-        "pointsMin": 39,
-        "pointsMax": 76,
+        "pointsMean": 55.3,
+        "pointsStd": 6.5,
+        "pointsMin": 36,
+        "pointsMax": 77,
         "pointsP10": 47,
         "pointsP90": 64,
-        "gfMean": 60.3,
-        "gaMean": 52.0
+        "gfMean": 59.8,
+        "gaMean": 52.1
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
       "mostConcededProb": 0.0,
       "leastConcededProb": 0.5,
       "xgbZone": {
-        "champions": 18.6,
-        "conference": 32.2,
-        "europa": 12.3,
-        "mid": 16.3,
-        "relegation": 20.5
+        "champions": 1.8,
+        "conference": 2.5,
+        "europa": 1.4,
+        "mid": 92.8,
+        "relegation": 1.5
       }
     },
     {
@@ -260,28 +260,28 @@
       "played": 15,
       "remaining": 23,
       "projectedPoints": 51.1,
-      "projectedGF": 56.2,
-      "projectedGA": 54.3,
+      "projectedGF": 56.3,
+      "projectedGA": 54.4,
       "mc": {
-        "pointsMean": 52.7,
-        "pointsStd": 6.3,
+        "pointsMean": 51.9,
+        "pointsStd": 6.4,
         "pointsMin": 30,
-        "pointsMax": 70,
+        "pointsMax": 72,
         "pointsP10": 44,
-        "pointsP90": 61,
-        "gfMean": 56.3,
-        "gaMean": 53.9
+        "pointsP90": 60,
+        "gfMean": 55.9,
+        "gaMean": 54.2
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
       "mostConcededProb": 0.0,
-      "leastConcededProb": 0.3,
+      "leastConcededProb": 0.1,
       "xgbZone": {
-        "champions": 1.4,
-        "conference": 2.3,
-        "europa": 1.3,
-        "mid": 93.5,
-        "relegation": 1.5
+        "champions": 0.7,
+        "conference": 1.0,
+        "europa": 0.9,
+        "mid": 96.8,
+        "relegation": 0.6
       }
     },
     {
@@ -293,61 +293,61 @@
       "played": 15,
       "remaining": 23,
       "projectedPoints": 45.4,
-      "projectedGF": 44.8,
-      "projectedGA": 44.8,
+      "projectedGF": 44.9,
+      "projectedGA": 44.9,
       "mc": {
-        "pointsMean": 48.4,
-        "pointsStd": 6.2,
+        "pointsMean": 48.3,
+        "pointsStd": 6.1,
         "pointsMin": 27,
         "pointsMax": 67,
-        "pointsP10": 40,
-        "pointsP90": 57,
+        "pointsP10": 41,
+        "pointsP90": 56,
         "gfMean": 43.0,
         "gaMean": 43.2
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
       "mostConcededProb": 0.0,
-      "leastConcededProb": 11.0,
+      "leastConcededProb": 11.1,
       "xgbZone": {
         "champions": 0.7,
-        "conference": 1.1,
-        "europa": 0.6,
-        "mid": 96.9,
-        "relegation": 0.7
+        "conference": 1.0,
+        "europa": 1.2,
+        "mid": 96.5,
+        "relegation": 0.6
       }
     },
     {
       "teamName": "Real Sociedad de Fútbol",
       "teamShortName": "Real Sociedad",
       "teamCrest": "https://sportsrc.org/img/score/92.png",
-      "currentPosition": 6,
+      "currentPosition": 7,
       "currentPoints": 22,
       "played": 16,
       "remaining": 22,
       "projectedPoints": 52.3,
-      "projectedGF": 60.8,
+      "projectedGF": 60.9,
       "projectedGA": 75.3,
       "mc": {
         "pointsMean": 47.5,
-        "pointsStd": 6.0,
-        "pointsMin": 29,
-        "pointsMax": 64,
+        "pointsStd": 6.2,
+        "pointsMin": 30,
+        "pointsMax": 67,
         "pointsP10": 40,
-        "pointsP90": 55,
+        "pointsP90": 56,
         "gfMean": 61.2,
-        "gaMean": 77.3
+        "gaMean": 77.8
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
-      "mostConcededProb": 14.7,
+      "mostConcededProb": 15.2,
       "leastConcededProb": 0.0,
       "xgbZone": {
-        "champions": 8.0,
-        "conference": 13.7,
-        "europa": 65.3,
-        "mid": 4.3,
-        "relegation": 8.8
+        "champions": 20.7,
+        "conference": 34.1,
+        "europa": 15.2,
+        "mid": 9.0,
+        "relegation": 21.0
       }
     },
     {
@@ -359,17 +359,17 @@
       "played": 15,
       "remaining": 23,
       "projectedPoints": 47.3,
-      "projectedGF": 50.5,
-      "projectedGA": 58.1,
+      "projectedGF": 50.6,
+      "projectedGA": 58.2,
       "mc": {
-        "pointsMean": 46.7,
-        "pointsStd": 6.3,
-        "pointsMin": 30,
-        "pointsMax": 68,
-        "pointsP10": 39,
+        "pointsMean": 46.4,
+        "pointsStd": 6.5,
+        "pointsMin": 28,
+        "pointsMax": 70,
+        "pointsP10": 38,
         "pointsP90": 55,
-        "gfMean": 49.7,
-        "gaMean": 58.1
+        "gfMean": 49.6,
+        "gaMean": 58.4
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
@@ -377,43 +377,10 @@
       "leastConcededProb": 0.0,
       "xgbZone": {
         "champions": 0.6,
-        "conference": 1.1,
-        "europa": 1.5,
-        "mid": 96.0,
-        "relegation": 0.7
-      }
-    },
-    {
-      "teamName": "Rayo Vallecano de Madrid",
-      "teamShortName": "Rayo Vallecano",
-      "teamCrest": "https://sportsrc.org/img/score/87.png",
-      "currentPosition": 13,
-      "currentPoints": 18,
-      "played": 14,
-      "remaining": 24,
-      "projectedPoints": 49.8,
-      "projectedGF": 51.2,
-      "projectedGA": 61.2,
-      "mc": {
-        "pointsMean": 46.5,
-        "pointsStd": 6.3,
-        "pointsMin": 29,
-        "pointsMax": 66,
-        "pointsP10": 38,
-        "pointsP90": 55,
-        "gfMean": 50.1,
-        "gaMean": 61.9
-      },
-      "championProb": 0.0,
-      "mostGoalsProb": 0.0,
-      "mostConcededProb": 0.2,
-      "leastConcededProb": 0.0,
-      "xgbZone": {
-        "champions": 1.1,
-        "conference": 2.0,
-        "europa": 3.1,
-        "mid": 92.5,
-        "relegation": 1.3
+        "conference": 1.0,
+        "europa": 0.9,
+        "mid": 96.8,
+        "relegation": 0.6
       }
     },
     {
@@ -425,27 +392,27 @@
       "played": 15,
       "remaining": 23,
       "projectedPoints": 51.1,
-      "projectedGF": 60.0,
-      "projectedGA": 80.9,
+      "projectedGF": 60.1,
+      "projectedGA": 81.0,
       "mc": {
-        "pointsMean": 44.6,
-        "pointsStd": 6.3,
-        "pointsMin": 27,
-        "pointsMax": 70,
+        "pointsMean": 44.5,
+        "pointsStd": 6.1,
+        "pointsMin": 26,
+        "pointsMax": 63,
         "pointsP10": 37,
         "pointsP90": 53,
         "gfMean": 60.3,
-        "gaMean": 84.0
+        "gaMean": 84.3
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
-      "mostConcededProb": 50.7,
+      "mostConcededProb": 50.5,
       "leastConcededProb": 0.0,
       "xgbZone": {
-        "champions": 3.1,
-        "conference": 5.4,
-        "europa": 6.5,
-        "mid": 81.5,
+        "champions": 3.4,
+        "conference": 5.6,
+        "europa": 3.0,
+        "mid": 84.5,
         "relegation": 3.5
       }
     },
@@ -458,28 +425,61 @@
       "played": 15,
       "remaining": 23,
       "projectedPoints": 49.2,
-      "projectedGF": 44.8,
-      "projectedGA": 60.0,
+      "projectedGF": 44.9,
+      "projectedGA": 60.1,
       "mc": {
-        "pointsMean": 44.3,
+        "pointsMean": 44.5,
         "pointsStd": 6.2,
-        "pointsMin": 29,
+        "pointsMin": 28,
         "pointsMax": 66,
-        "pointsP10": 36,
+        "pointsP10": 37,
         "pointsP90": 52,
-        "gfMean": 43.0,
-        "gaMean": 60.5
+        "gfMean": 43.2,
+        "gaMean": 60.2
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
-      "mostConcededProb": 0.1,
+      "mostConcededProb": 0.0,
       "leastConcededProb": 0.0,
       "xgbZone": {
         "champions": 0.6,
-        "conference": 1.1,
-        "europa": 2.0,
-        "mid": 95.6,
-        "relegation": 0.7
+        "conference": 1.0,
+        "europa": 0.9,
+        "mid": 97.0,
+        "relegation": 0.6
+      }
+    },
+    {
+      "teamName": "Rayo Vallecano de Madrid",
+      "teamShortName": "Rayo Vallecano",
+      "teamCrest": "https://sportsrc.org/img/score/87.png",
+      "currentPosition": 13,
+      "currentPoints": 18,
+      "played": 15,
+      "remaining": 23,
+      "projectedPoints": 47.3,
+      "projectedGF": 48.7,
+      "projectedGA": 67.7,
+      "mc": {
+        "pointsMean": 42.4,
+        "pointsStd": 6.1,
+        "pointsMin": 27,
+        "pointsMax": 63,
+        "pointsP10": 35,
+        "pointsP90": 50,
+        "gfMean": 47.5,
+        "gaMean": 68.8
+      },
+      "championProb": 0.0,
+      "mostGoalsProb": 0.0,
+      "mostConcededProb": 1.2,
+      "leastConcededProb": 0.0,
+      "xgbZone": {
+        "champions": 1.7,
+        "conference": 2.8,
+        "europa": 1.5,
+        "mid": 92.3,
+        "relegation": 1.7
       }
     },
     {
@@ -491,28 +491,28 @@
       "played": 15,
       "remaining": 23,
       "projectedPoints": 43.5,
-      "projectedGF": 39.1,
-      "projectedGA": 54.3,
+      "projectedGF": 39.2,
+      "projectedGA": 54.4,
       "mc": {
-        "pointsMean": 40.6,
-        "pointsStd": 6.1,
-        "pointsMin": 23,
-        "pointsMax": 63,
+        "pointsMean": 40.8,
+        "pointsStd": 6.2,
+        "pointsMin": 22,
+        "pointsMax": 66,
         "pointsP10": 33,
         "pointsP90": 49,
-        "gfMean": 36.5,
-        "gaMean": 54.0
+        "gfMean": 36.6,
+        "gaMean": 53.8
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
       "mostConcededProb": 0.0,
-      "leastConcededProb": 0.3,
+      "leastConcededProb": 0.2,
       "xgbZone": {
-        "champions": 0.7,
-        "conference": 1.2,
-        "europa": 1.0,
-        "mid": 96.3,
-        "relegation": 0.8
+        "champions": 0.6,
+        "conference": 1.0,
+        "europa": 0.8,
+        "mid": 97.0,
+        "relegation": 0.6
       }
     },
     {
@@ -524,28 +524,28 @@
       "played": 15,
       "remaining": 23,
       "projectedPoints": 37.8,
-      "projectedGF": 39.1,
-      "projectedGA": 48.6,
+      "projectedGF": 39.2,
+      "projectedGA": 48.7,
       "mc": {
-        "pointsMean": 40.1,
+        "pointsMean": 40.0,
         "pointsStd": 6.0,
-        "pointsMin": 24,
-        "pointsMax": 61,
-        "pointsP10": 33,
-        "pointsP90": 48,
-        "gfMean": 36.5,
-        "gaMean": 47.4
+        "pointsMin": 25,
+        "pointsMax": 58,
+        "pointsP10": 32,
+        "pointsP90": 47,
+        "gfMean": 36.8,
+        "gaMean": 47.5
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
       "mostConcededProb": 0.0,
-      "leastConcededProb": 3.4,
+      "leastConcededProb": 2.0,
       "xgbZone": {
-        "champions": 1.0,
-        "conference": 1.7,
-        "europa": 1.2,
-        "mid": 94.4,
-        "relegation": 1.8
+        "champions": 1.4,
+        "conference": 1.9,
+        "europa": 2.3,
+        "mid": 92.4,
+        "relegation": 2.0
       }
     },
     {
@@ -557,28 +557,28 @@
       "played": 15,
       "remaining": 23,
       "projectedPoints": 35.9,
-      "projectedGF": 50.5,
-      "projectedGA": 65.7,
+      "projectedGF": 50.6,
+      "projectedGA": 65.8,
       "mc": {
-        "pointsMean": 37.7,
-        "pointsStd": 6.3,
+        "pointsMean": 38.0,
+        "pointsStd": 6.1,
         "pointsMin": 21,
-        "pointsMax": 58,
+        "pointsMax": 60,
         "pointsP10": 30,
         "pointsP90": 46,
-        "gfMean": 49.6,
-        "gaMean": 67.0
+        "gfMean": 49.8,
+        "gaMean": 66.9
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
-      "mostConcededProb": 0.6,
+      "mostConcededProb": 0.5,
       "leastConcededProb": 0.0,
       "xgbZone": {
-        "champions": 1.7,
-        "conference": 3.0,
-        "europa": 5.3,
-        "mid": 9.9,
-        "relegation": 80.1
+        "champions": 2.3,
+        "conference": 3.8,
+        "europa": 3.5,
+        "mid": 8.6,
+        "relegation": 81.8
       }
     },
     {
@@ -590,28 +590,28 @@
       "played": 15,
       "remaining": 23,
       "projectedPoints": 34.0,
-      "projectedGF": 46.7,
-      "projectedGA": 63.8,
+      "projectedGF": 46.8,
+      "projectedGA": 63.9,
       "mc": {
         "pointsMean": 35.8,
-        "pointsStd": 6.0,
-        "pointsMin": 15,
+        "pointsStd": 6.1,
+        "pointsMin": 18,
         "pointsMax": 57,
         "pointsP10": 28,
         "pointsP90": 44,
-        "gfMean": 45.1,
-        "gaMean": 64.3
+        "gfMean": 45.4,
+        "gaMean": 65.0
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
       "mostConcededProb": 0.2,
       "leastConcededProb": 0.0,
       "xgbZone": {
-        "champions": 1.7,
-        "conference": 3.0,
-        "europa": 5.3,
-        "mid": 9.9,
-        "relegation": 80.1
+        "champions": 2.3,
+        "conference": 3.8,
+        "europa": 3.5,
+        "mid": 8.6,
+        "relegation": 81.8
       }
     },
     {
@@ -623,28 +623,28 @@
       "played": 15,
       "remaining": 23,
       "projectedPoints": 37.8,
-      "projectedGF": 29.6,
-      "projectedGA": 60.0,
+      "projectedGF": 29.7,
+      "projectedGA": 60.1,
       "mc": {
         "pointsMean": 31.4,
-        "pointsStd": 5.4,
+        "pointsStd": 5.1,
         "pointsMin": 16,
-        "pointsMax": 53,
+        "pointsMax": 47,
         "pointsP10": 25,
         "pointsP90": 38,
-        "gfMean": 26.0,
-        "gaMean": 60.5
+        "gfMean": 25.9,
+        "gaMean": 60.4
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
       "mostConcededProb": 0.0,
       "leastConcededProb": 0.0,
       "xgbZone": {
-        "champions": 0.8,
-        "conference": 1.4,
-        "europa": 2.4,
-        "mid": 94.6,
-        "relegation": 0.9
+        "champions": 0.7,
+        "conference": 1.2,
+        "europa": 1.1,
+        "mid": 96.3,
+        "relegation": 0.7
       }
     },
     {
@@ -656,28 +656,28 @@
       "played": 15,
       "remaining": 23,
       "projectedPoints": 22.6,
-      "projectedGF": 39.1,
-      "projectedGA": 79.0,
+      "projectedGF": 39.2,
+      "projectedGA": 79.1,
       "mc": {
-        "pointsMean": 22.0,
-        "pointsStd": 5.3,
-        "pointsMin": 8,
-        "pointsMax": 44,
+        "pointsMean": 22.1,
+        "pointsStd": 5.6,
+        "pointsMin": 7,
+        "pointsMax": 41,
         "pointsP10": 15,
         "pointsP90": 29,
-        "gfMean": 36.5,
-        "gaMean": 82.0
+        "gfMean": 36.6,
+        "gaMean": 82.1
       },
       "championProb": 0.0,
       "mostGoalsProb": 0.0,
-      "mostConcededProb": 33.5,
+      "mostConcededProb": 32.4,
       "leastConcededProb": 0.0,
       "xgbZone": {
-        "champions": 1.7,
-        "conference": 3.0,
-        "europa": 5.3,
-        "mid": 9.9,
-        "relegation": 80.1
+        "champions": 2.3,
+        "conference": 3.8,
+        "europa": 3.5,
+        "mid": 8.6,
+        "relegation": 81.8
       }
     }
   ]
