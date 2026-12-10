@@ -490,7 +490,7 @@ export default function Visualizaciones() {
 
   const standings = data.standings || [];
   const results = data.results || [];
-  const fixtures = data.fixtures || [];
+  const fixtures = (data.fixtures || []).filter(({ kickoff }) => Number.isFinite(kickoff) && kickoff > Date.now());
   // `state` is absent from data written before the pipeline emitted it, so the
   // component must not assume it — a stale deploy should still render.
   const state = data.state || {};
