@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T23:14:24.545615+00:00",
+  "updatedAt": "2026-12-10T11:29:07.414188+00:00",
   "season": "2026",
   "matchday": 23,
   "seasonStart": "2026-08-16",
@@ -121,7 +121,7 @@
     {
       "position": 6,
       "playedGames": 15,
-      "form": "DWLDW",
+      "form": "WDWLD",
       "won": 6,
       "draw": 5,
       "lost": 4,
@@ -268,7 +268,7 @@
     {
       "position": 13,
       "playedGames": 15,
-      "form": "WWLLW",
+      "form": "LWWLL",
       "won": 5,
       "draw": 3,
       "lost": 7,
@@ -435,6 +435,22 @@
     }
   ],
   "results": [
+    {
+      "id": 564698,
+      "utcDate": "2026-12-09T19:00:00Z",
+      "status": "FINISHED",
+      "matchday": 8,
+      "homeId": 87,
+      "homeName": "Rayo Vallecano",
+      "homeCrest": "https://sportsrc.org/img/score/87.png",
+      "awayId": 77,
+      "awayName": "Athletic",
+      "awayCrest": "https://sportsrc.org/img/score/77.png",
+      "homeGoals": 0,
+      "awayGoals": 5,
+      "winner": "AWAY_TEAM",
+      "live": false
+    },
     {
       "id": 564769,
       "utcDate": "2026-12-07T20:00:00Z",
