@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11T04:41:03.863770+00:00",
+  "updatedAt": "2026-12-11T21:47:28.623972+00:00",
   "season": "2026",
   "matchday": 23,
   "seasonStart": "2026-08-16",
@@ -7,7 +7,7 @@
   "state": {
     "phase": "in_progress",
     "matchday": 23,
-    "matchesPlayed": 152,
+    "matchesPlayed": 153,
     "maxGamesPlayed": 16,
     "totalMatchdays": 38,
     "lowConfidence": false
@@ -99,12 +99,12 @@
     },
     {
       "position": 5,
-      "playedGames": 15,
+      "playedGames": 16,
       "form": "WWDDL",
       "won": 7,
-      "draw": 4,
+      "draw": 5,
       "lost": 4,
-      "points": 25,
+      "points": 26,
       "goalsFor": 28,
       "goalsAgainst": 23,
       "goalDifference": 5,
@@ -114,9 +114,9 @@
       "teamCrest": "https://sportsrc.org/img/score/559.png",
       "apiPosition": 5,
       "zone": "europa",
-      "winRate": 46.7,
-      "drawRate": 26.7,
-      "lossRate": 26.7
+      "winRate": 43.8,
+      "drawRate": 31.3,
+      "lossRate": 25.0
     },
     {
       "position": 6,
@@ -393,12 +393,12 @@
     },
     {
       "position": 19,
-      "playedGames": 15,
+      "playedGames": 16,
       "form": "LLDLL",
       "won": 2,
-      "draw": 5,
+      "draw": 6,
       "lost": 8,
-      "points": 11,
+      "points": 12,
       "goalsFor": 17,
       "goalsAgainst": 26,
       "goalDifference": -9,
@@ -408,9 +408,9 @@
       "teamCrest": "https://sportsrc.org/img/score/285.png",
       "apiPosition": 19,
       "zone": "relegation",
-      "winRate": 13.3,
-      "drawRate": 33.3,
-      "lossRate": 53.3
+      "winRate": 12.5,
+      "drawRate": 37.5,
+      "lossRate": 50.0
     },
     {
       "position": 20,
@@ -435,6 +435,22 @@
     }
   ],
   "results": [
+    {
+      "id": 564783,
+      "utcDate": "2026-12-11T20:00:00Z",
+      "status": "IN_PLAY",
+      "matchday": 16,
+      "homeId": 285,
+      "homeName": "Elche",
+      "homeCrest": "https://sportsrc.org/img/score/285.png",
+      "awayId": 559,
+      "awayName": "Sevilla FC",
+      "awayCrest": "https://sportsrc.org/img/score/559.png",
+      "homeGoals": 0,
+      "awayGoals": 0,
+      "winner": "DRAW",
+      "live": true
+    },
     {
       "id": 564698,
       "utcDate": "2026-12-09T19:00:00Z",
