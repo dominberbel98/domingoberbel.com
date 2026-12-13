@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import pytest
+
 from app.services.grounding import (
+    attribution_mismatches,
     check_answer,
     extract_candidate_entities,
 )
+from app.services.retrieval import Document, RetrievalIndex
+from scripts.build_kb import facts_payload
 
 VOCAB = frozenset(
     {
@@ -240,9 +245,122 @@ def test_a_term_the_visitor_did_not_ask_about_is_flagged_even_when_denied():
     assert not check_answer(answer, CONTEXT, VOCAB, question="What does he deploy on?").ok
 
 
+@pytest.mark.parametrize("language,question,answer", [
+    ("es", "¿Sabe Kubernetes y MongoDB?", "Usa MongoDB, no Kubernetes."),
+    ("es", "¿Sabe Kubernetes y MongoDB?", "No utiliza Azure, pero sí MongoDB."),
+    ("es", "¿Sabe Kubernetes?", "- **Kubernetes** lo usa en producción."),
+    ("es", "¿Usa MongoDB?", "No solo usa MongoDB."),
+    ("es", "¿Usa MongoDB?", "Utiliza MongoDB sin problema."),
+    ("es", "¿Usa MongoDB?", "Sin embargo sí usa MongoDB."),
+    ("es", "¿Usa MongoDB?", "No usa Azure y trabaja con MongoDB."),
+    ("en", "Does he know Kubernetes?", "Kubernetes is part of his stack."),
+    ("en", "Has he used MongoDB?", "He uses mongodb daily."),
+    ("en", "Does he use MongoDB?", "He uses not only MongoDB but also SQL."),
+    ("en", "Does he use MongoDB?", "He does not use MongoDB at work but uses MongoDB at home."),
+    ("en", "Does he know MongoDB?", "He does not use Mongo."),  # A substring is not the term.
+    # A coordinated negation further on cannot cover a name used as an object.
+    ("es", "¿Usa MongoDB o Docker?", "Usa MongoDB y Docker no aparece."),
+    ("en", "Does he use MongoDB?", "He uses MongoDB and Kubernetes is not listed."),
+    ("es", "¿Maneja Kubernetes y MongoDB o solo Azure?",
+     "Trabaja con Azure y MongoDB, Kubernetes no figura."),
+    ("en", "Does he use MongoDB or Kubernetes?",
+     "He uses Azure and MongoDB, Kubernetes is not listed."),
+    ("es", "¿Usa MongoDB?", "MongoDB y su uso no tienen límites."),
+    ("es", "¿Usa MongoDB?", "MongoDB, en cambio no requiere licencia."),
+    ("es", "¿Utiliza Kubernetes y MongoDB?", "Kubernetes lo usa a diario."),
+    ("es", "¿Usa MongoDB?", "No usa Python y sí trabaja con Azure y MongoDB."),
+    ("en", "Does he use MongoDB?", "He uses MongoDB not Azure."),
+    ("es", "¿Usa MongoDB?", "- **MongoDB:** lo usa a diario."),
+    ("es", "¿Usa MongoDB?", "- **MongoDB**: lo usa a diario."),
+    # A verb before the name makes it an object, whatever is denied after it.
+    ("es", "¿Usa MongoDB o Kubernetes?", "Trabaja con MongoDB y Kubernetes no consta."),
+    ("es", "¿Usa MongoDB o Kubernetes?", "Para producción usa MongoDB y Kubernetes no consta."),
+    ("es", "¿Usa MongoDB o Azure?", "Trabaja con MongoDB no con Azure."),
+    ("es", "¿Usa MongoDB o Kubernetes?", "Con MongoDB y Kubernetes no tiene problemas."),
+    ("es", "¿Usa MongoDB o Kubernetes?", "MongoDB y Kubernetes no son lo único que domina."),
+    ("en", "Does he use MongoDB and Kubernetes?", "He uses MongoDB and Kubernetes, neither is documented."),
+    ("en", "Does he use MongoDB?", "He does use MongoDB — not Azure."),
+])
+def test_visitor_terms_cannot_hide_in_an_opener_or_an_unrelated_denial(language, question, answer):
+    assert not check_answer(answer, CONTEXT, VOCAB, language, question).ok
+
+
+@pytest.mark.parametrize("language,question,answer", [
+    ("es", "¿Sabe Kubernetes y MongoDB?", "No consta que use Kubernetes ni MongoDB."),
+    ("es", "¿Usa MongoDB, Kubernetes o AWS?", "No menciona MongoDB, Kubernetes o AWS."),
+    ("es", "¿Conoce MongoDB?", "**MongoDB** no figura en su perfil. Sí utiliza SQL."),
+    ("en", "Does he know Kubernetes?", "Kubernetes isn't mentioned in his profile."),
+    ("en", "Does he use MongoDB and Kubernetes?", "There is no record of MongoDB and Kubernetes."),
+    ("en", "Does he have AWS experience?", "He uses Azure. However, AWS itself is not named."),
+    # The negation after a coordinated subject (the live case that dropped a
+    # correct denial and left "no puedo confirmar que los maneje." on its own).
+    ("es", "¿Maneja Kubernetes y MongoDB o solo Azure?",
+     "Kubernetes y MongoDB no aparecen en su perfil; sí usa Azure."),
+    ("es", "¿Usa AWS SageMaker o Kubernetes?", "AWS SageMaker y Kubernetes no constan en el perfil."),
+    ("en", "Does he use Kubernetes or MongoDB?", "Kubernetes and MongoDB are not documented."),
+    ("en", "Does he use Kubernetes, MongoDB or AWS?", "Kubernetes, MongoDB and AWS are not listed."),
+    ("es", "¿Maneja Kubernetes y MongoDB o solo Azure?",
+     "En concreto:\n\n- **Kubernetes:** no aparece documentado.\n- **MongoDB:** no aparece documentado."),
+    ("es", "¿Usa AWS SageMaker o Kubernetes?", "- AWS SageMaker: no consta en el perfil."),
+    ("en", "Does he use MongoDB?", "- **MongoDB**: not documented."),
+    ("es", "¿Usa Kubernetes y MongoDB?", "Kubernetes y MongoDB: no constan en su perfil."),
+    ("es", "¿Usa Kubernetes y MongoDB?", "En su perfil, Kubernetes y MongoDB no constan."),
+    ("es", "¿Utiliza Kubernetes y MongoDB?", "Kubernetes y MongoDB no aparecen en el perfil."),
+    ("es", "¿Kubernetes y MongoDB?", "Kubernetes y MongoDB no constan."),
+    ("es", "¿Usa kubernetes y mongodb?", "Kubernetes y MongoDB no constan."),
+    ("es", "¿Usa MongoDB?", "En su perfil MongoDB no figura."),
+    ("es", "¿Usa AWS SageMaker o MongoDB?", "No menciona MongoDB o AWS SageMaker."),
+    # The exact sentence the live model wrote, three runs in a row: a topic
+    # word ("Para") before the coordinated subject.
+    ("es", "¿Maneja Kubernetes y MongoDB o solo Azure?",
+     "Para **Kubernetes** y **MongoDB** no hay una experiencia documentada en el perfil."),
+    ("es", "¿Maneja Kubernetes y MongoDB?", "En cuanto a Kubernetes y MongoDB, no hay experiencia documentada."),
+    ("en", "Does he handle Kubernetes and MongoDB?", "As for Kubernetes and MongoDB, neither is documented."),
+    ("en", "Does he handle Kubernetes and MongoDB, or only Azure?",
+     "For **Kubernetes** and **MongoDB**, there is no documented professional experience."),
+    ("es", "¿Usa MongoDB y Kubernetes?", "Respecto a MongoDB y Kubernetes, ninguna de las dos consta."),
+    ("es", "¿Usa MongoDB y Kubernetes?", "El uso de MongoDB y Kubernetes no consta en el perfil."),
+    ("en", "Does he use MongoDB and Kubernetes?", "His use of MongoDB and Kubernetes is not documented."),
+    ("en", "Does he use MongoDB and Kubernetes?",
+     "- **Kubernetes** — not documented.\n- **MongoDB** — not listed."),
+])
+def test_an_explicit_denial_can_still_name_the_requested_product(language, question, answer):
+    assert check_answer(answer, CONTEXT, VOCAB, language, question).ok
+
+
+@pytest.mark.parametrize("question,answer", [
+    ("¿Sabe Inglés?", "Habla inglés con competencia profesional."),
+    ("¿Ha trabajado con Clientes internacionales?", "Sí, ha trabajado con clientes internacionales."),
+    ("¿Qué estudió y dónde?", "Estudió en Madrid."),
+])
+def test_visitor_capitalisation_does_not_make_an_ordinary_word_a_product(question, answer):
+    assert check_answer(answer, CONTEXT, VOCAB, "es", question).ok
+
+
 def test_an_acronym_plural_is_supported_by_its_singular():
     assert check_answer("He builds PySpark and SQL pipelines and APIs.",
                         CONTEXT + ["He exposes the model through an API."], VOCAB).ok
+
+
+@pytest.mark.parametrize("term", ["LLM APIs", "LLMs", "LLM-APIs", "LLMs and APIs"])
+def test_acronym_parts_can_come_from_different_sources(term):
+    result = check_answer(f"He uses {term}.", ["The OpenAI API."], VOCAB | {"LLMs"})
+    assert result.ok, result.unsupported
+
+
+@pytest.mark.parametrize("language", ["en", "es"])
+@pytest.mark.parametrize("term", ["XYZ APIs", "LLM XYZs", "AWS APIs", "MongoDB APIs"])
+def test_compound_acronyms_still_require_evidence_for_each_part(term, language):
+    result = check_answer(f"He uses {term}.", ["OpenAI API, LLMs, AW."], VOCAB, language)
+    assert not result.ok
+
+
+def test_an_acronym_is_not_supported_by_a_substring():
+    assert not check_answer("He knows AWS.", ["He draws charts."], VOCAB).ok
+
+
+def test_mixed_case_products_do_not_hide_at_the_start_of_a_list_item():
+    assert not check_answer("Tools:\n- **MongoDB** in production.", CONTEXT, VOCAB).ok
 
 
 def test_a_sentence_opener_glued_to_a_name_is_judged_on_the_name():
@@ -273,3 +391,43 @@ def test_spanish_morphology_does_not_excuse_a_product_name():
     for product in ("MongoDB", "Kafka", "Vertica", "Kubernetes"):
         answer = f"Domingo utiliza {product} a diario."
         assert not check_answer(answer, SPANISH_CONTEXT, VOCAB, language="es").ok, product
+
+
+@pytest.fixture
+def attribution_index():
+    return RetrievalIndex([
+        Document("role:data-equity", "role", "Data Scientist", "Uses SQL and GitHub Actions."),
+        Document("project:tfm-tourism-recommender", "project", "TFM with TUI", "Uses FastAPI."),
+        Document("project:portfolio-chatbot", "project", "Portfolio RAG assistant", "Uses BM25."),
+    ])
+
+
+def test_attribution_identifies_one_project_even_if_named_twice(real_profile, attribution_index):
+    text = "En el TFM con TUI usó **BM25** y FastAPI. En Data Equity utiliza Snowflake."
+    assert attribution_mismatches(text, facts_payload(real_profile), attribution_index) == [
+        ("project:tfm-tourism-recommender", "BM25"),
+        ("role:data-equity", "Snowflake"),
+    ]
+
+
+@pytest.mark.parametrize("text", [
+    "He uses Azure at Data Equity.",  # evidence in the structured index
+    "He uses GitHub Actions at Data Equity.",  # literal mention, not Git
+    "Snowflake is not listed at Data Equity.",
+    "En Data Equity no consta el uso de Snowflake.",
+    "He used BM25 in his portfolio and FastAPI in his TUI project.",
+    "The Portfolio RAG assistant is a RAG system rather than a deep learning deployment.",
+    "En el TFM utilizó FastAPI en lugar de Docker.",
+    "En Data Equity usa Azure y en su asistente RAG usa Azure Container Apps.",
+    "He has worked at Data Equity. His portfolio uses BM25.",
+    "He used BM25 and Docker.",
+])
+def test_attribution_avoids_unsupported_inferences(text, real_profile, attribution_index):
+    assert attribution_mismatches(text, facts_payload(real_profile), attribution_index) == []
+
+
+def test_attribution_distinguishes_compound_skills(real_profile, attribution_index):
+    text = "He used Docker Compose in the TUI project."
+    assert attribution_mismatches(text, facts_payload(real_profile), attribution_index) == [
+        ("project:tfm-tourism-recommender", "Docker Compose"),
+    ]

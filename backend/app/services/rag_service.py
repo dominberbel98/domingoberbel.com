@@ -34,6 +34,7 @@ from openai import OpenAI
 from app.config import settings
 from app.models import ChatResponse, Citation
 from app.services.agent import AgentLimits, AgentResult, ProfileAgent
+from app.services.profile_facts import load_profile_facts
 from app.services.retrieval import RetrievalIndex
 
 logger = logging.getLogger(__name__)
@@ -223,7 +224,7 @@ class AgenticRAGService:
 
         if self._client is None:
             yield _sse_token(self._unavailable_message(language))
-            yield _sse_done(False)
+            yield _sse_done(False, ok=False)
             return
 
         sent = False
@@ -241,7 +242,7 @@ class AgenticRAGService:
             # Text already on screen stays; only an empty bubble gets the apology.
             if not sent:
                 yield _sse_token(self._unavailable_message(language))
-            yield _sse_done(False)
+            yield _sse_done(False, ok=False)
             return
         finally:
             # Also runs when the visitor closes the tab mid-answer: what was
@@ -255,18 +256,20 @@ class AgenticRAGService:
             return
 
         logger.info("[STREAM] documents=%s", [d.id for d in result.documents] if result else [])
-        yield _sse_done(False)
+        yield _sse_done(False, ok=sent)
 
     # --- fast paths ---------------------------------------------------------
 
     def _fast_path(self, question: str, language: str) -> ChatResponse | None:
-        """Answers that need no model call, and the one safety filter kept pre-LLM."""
+        """Handle unambiguous requests before retrieval or generation."""
         if is_greeting(question):
             return self._response(greeting_message(language), [], needs_contact=False)
         if is_contact_request(question):
             return self._response(self._contact_message(language), [], needs_contact=False)
         if is_inappropriate(question):
             logger.info("[FILTER] inappropriate q=%r", question[:120])
+            return self._response(out_of_scope_message(language), [], needs_contact=True)
+        if _is_skill_definition(question):
             return self._response(out_of_scope_message(language), [], needs_contact=True)
         return None
 
@@ -317,9 +320,15 @@ def _sse_token(text: str) -> str:
     return f"data: {json.dumps({'token': text})}\n\n"
 
 
-def _sse_done(needs_contact: bool) -> str:
+def _sse_done(needs_contact: bool, ok: bool = True) -> str:
+    """The closing frame. `ok` is False when no real answer was given: the
+    client was unavailable, the agent failed (the visitor sees an apology sent
+    as tokens), or the agent produced nothing. Chat.jsx keeps such an answer
+    out of the conversation history and offers a retry instead of treating it
+    as answered. A client that ignores the field sees the old format."""
     payload = {
         "done": True,
+        "ok": ok,
         "needs_contact_form": needs_contact,
         "contact_emails": contact_emails(),
         "contact_linkedin": settings.professional_linkedin or None,
@@ -371,6 +380,19 @@ _GREETINGS = frozenset(
 
 def is_greeting(question: str) -> bool:
     return question.strip().lower().rstrip("!.?¿¡,") in _GREETINGS
+
+
+def _is_skill_definition(question: str) -> bool:
+    """Only 'What is <one listed skill>?'. Leave any context to the agent.
+
+    The PySpark lookup prompted a tutorial even with an explicit scope rule.
+    A company, a project, a skill alone or a question about its use is distinct.
+    """
+    text = " ".join(question.casefold().split()).strip("¿?!. ")
+    match = re.fullmatch(r"(?:qu[eé] (?:es|son)|what (?:is|are)|what['’]s) (.+)", text)
+    if not match:
+        return False
+    return any(match[1] == skill.casefold() for skill in load_profile_facts().get("skills", {}))
 
 
 _CONTACT_PATTERNS = (

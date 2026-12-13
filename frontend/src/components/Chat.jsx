@@ -1,7 +1,13 @@
 import React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLanguage, useT } from "../i18n";
-import { setTelemetry } from "../lib/telemetry";
+import { getTelemetry, setTelemetry } from "../lib/telemetry";
+import ProfileLinks from "./ProfileLinks";
+import RichText from "./RichText";
+
+// How close to the bottom, in px, still counts as "at the bottom": within this
+// the history follows a streaming answer; further up, the reader is left alone.
+const STICK_THRESHOLD = 48;
 
 const API_URL =
   import.meta.env.VITE_API_URL ||
@@ -43,7 +49,12 @@ function useNarrowViewport() {
   return narrow;
 }
 
-export default function Chat() {
+/**
+ * The chat stays mounted for the whole visit and is only hidden while another
+ * section is open (`active`). It used to unmount, which threw the
+ * conversation away every time a visitor looked at another section.
+ */
+export default function Chat({ active = true }) {
   const tr = useT();
   // The full placeholder is 40 characters and was cut off mid-word on a phone.
   const narrow = useNarrowViewport();
@@ -67,6 +78,12 @@ export default function Chat() {
   const turnstileRef = useRef(null);
   const messagesRef = useRef(null);
   const composerRef = useRef(null);
+  // The request in flight, so the stop button can cancel it.
+  const abortRef = useRef(null);
+  // Whether the history should follow new text to the bottom.
+  const stickRef = useRef(true);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   useEffect(() => {
     if (!TURNSTILE_SITE_KEY || !turnstileRef.current) return;
@@ -96,34 +113,78 @@ export default function Chat() {
     };
   }, []);
 
+  // Follow the answer down only while the reader is at the bottom: scrolling
+  // up to reread something used to be undone by the next streamed token.
   useEffect(() => {
-    if (!messagesRef.current) return;
-    messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
+    const el = messagesRef.current;
+    if (!el || !stickRef.current) return;
+    el.scrollTop = el.scrollHeight;
   }, [messages, loading]);
 
-  const send = async (event, override) => {
+  // Hidden with display: none, the history loses its scroll position, so put
+  // it back at the bottom when the chat is shown again.
+  useLayoutEffect(() => {
+    const el = messagesRef.current;
+    if (active && el && stickRef.current) el.scrollTop = el.scrollHeight;
+  }, [active]);
+
+  const onHistoryScroll = () => {
+    const el = messagesRef.current;
+    if (!el || el.clientHeight === 0) return;
+    stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD;
+  };
+
+  const stop = () => abortRef.current?.abort();
+
+  /**
+   * Ask a question. `override` is a suggestion or a retry instead of the
+   * composer's text; `retry` replaces the failed exchange at the end of the
+   * history instead of adding a second copy of the question.
+   */
+  const send = async (event, override, { retry = false } = {}) => {
     event?.preventDefault();
     const raw = override ?? question;
     if (!raw.trim() || loading) return;
 
     const currentQuestion = raw.trim();
-    setQuestion("");
+    // Only the composer's own text is consumed; a suggestion or a retry leaves
+    // whatever the visitor had started typing.
+    if (override == null) setQuestion("");
     setLoading(true);
     setShowContactForm(false);
-    setMessages((prev) => [...prev, { role: "user", text: currentQuestion }]);
+    stickRef.current = true;
 
-    const recentHistory = messages.slice(-20).map((m) => ({
-      role: m.role,
-      content: m.text,
-    }));
+    const base = retry ? messages.slice(0, -2) : messages;
+    // Failed and stopped exchanges are not part of the conversation the model
+    // should continue from — neither the answer nor the question it was for,
+    // or the model would see a question that was never answered.
+    const recentHistory = base
+      .filter((m, i) => !m.incomplete && !(m.role === "user" && base[i + 1]?.incomplete))
+      .slice(-20)
+      .map((m) => ({ role: m.role, content: m.text }));
 
-    const assistantIdx = messages.length + 1;
-    setMessages((prev) => [...prev, { role: "assistant", text: "", meta: "" }]);
+    const assistantIdx = base.length + 1;
+    setMessages([
+      ...base,
+      { role: "user", text: currentQuestion },
+      { role: "assistant", text: "", meta: "" },
+    ]);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setTelemetry({ generating: true });
 
     // Measured client-side, so it is the latency the visitor actually felt —
     // retrieval, generation and network included.
     const startedAt = performance.now();
     let firstTokenAt = null;
+    let outcome = "ok";
+    // An answer only counts as complete when the server says it is done, said
+    // it succeeded, and sent some text. A stream that just stops, or a `done`
+    // after the backend's own apology, used to count as a good answer.
+    let finished = false;
+    let serverOk = true;
+    let received = "";
 
     try {
       const response = await fetch(`${API_URL}/api/chat/stream`, {
@@ -136,6 +197,7 @@ export default function Chat() {
           history: recentHistory,
           language,
         }),
+        signal: controller.signal,
       });
 
       if (!response.ok) {
@@ -156,14 +218,26 @@ export default function Chat() {
 
         for (const line of lines) {
           if (!line.startsWith("data: ")) continue;
-          const payload = JSON.parse(line.slice(6));
+          let payload;
+          try {
+            payload = JSON.parse(line.slice(6));
+          } catch {
+            // One malformed event is skipped; it used to throw away the
+            // whole answer and show a connection error instead.
+            continue;
+          }
 
           if (payload.done) {
+            finished = true;
+            // Absent on a backend older than the `ok` field: treated as success,
+            // which is what every `done` meant before it existed.
+            serverOk = payload.ok !== false;
             setShowContactForm(Boolean(payload.needs_contact_form));
             setContactEmails(payload.contact_emails || []);
             setContactLinkedin(payload.contact_linkedin || "");
           } else if (payload.token !== undefined) {
             if (firstTokenAt === null) firstTokenAt = performance.now();
+            received += payload.token;
             setMessages((prev) => {
               const updated = [...prev];
               updated[assistantIdx] = {
@@ -175,22 +249,52 @@ export default function Chat() {
           }
         }
       }
+
+      if (!finished) throw new Error("the answer stopped before it finished");
+      if (!received.trim()) throw new Error("empty answer");
+      if (!serverOk) {
+        // The backend could not answer and said so in the text it sent. That
+        // text stays on screen, but it is offered for a retry and kept out of
+        // the history, like any other failure.
+        outcome = "error";
+        setMessages((prev) => {
+          const updated = [...prev];
+          updated[assistantIdx] = { ...updated[assistantIdx], incomplete: true, retry: currentQuestion };
+          return updated;
+        });
+      }
     } catch (error) {
+      const stopped = controller.signal.aborted;
+      outcome = stopped ? "stopped" : "error";
       setMessages((prev) => {
         const updated = [...prev];
-        updated[assistantIdx] = {
-          role: "assistant",
-          text: updated[assistantIdx]?.text || tr.chat.connectionError,
-          meta: String(error),
-        };
+        const partial = updated[assistantIdx]?.text || "";
+        updated[assistantIdx] = stopped
+          ? { role: "assistant", text: partial, meta: tr.chat.stopped, incomplete: true }
+          : {
+              role: "assistant",
+              text: partial || tr.chat.connectionError,
+              meta: String(error),
+              incomplete: true,
+              retry: currentQuestion,
+            };
         return updated;
       });
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       setLoading(false);
-      setTelemetry({
-        lastLatencyMs: Math.round(performance.now() - startedAt),
-        firstTokenMs: firstTokenAt === null ? null : Math.round(firstTokenAt - startedAt),
-      });
+      // Latency is only reported for an answer that completed: the time it
+      // took to fail, or to be stopped, says nothing about the assistant.
+      setTelemetry(
+        outcome === "ok"
+          ? {
+              generating: false,
+              lastLatencyMs: Math.round(performance.now() - startedAt),
+              firstTokenMs: firstTokenAt === null ? null : Math.round(firstTokenAt - startedAt),
+              answeredOk: getTelemetry().answeredOk + 1,
+            }
+          : { generating: false },
+      );
     }
   };
 
@@ -212,7 +316,12 @@ export default function Chat() {
   };
 
   return (
-    <div className="w-full max-w-4xl h-full max-h-full md:max-h-[700px] flex flex-col bg-surface-container-low rounded-md md:rounded-lg shadow-[0_0_30px_rgba(0,255,65,0.1)] border border-[#00FF41]/10 relative overflow-hidden">
+    <div
+      data-chat-window=""
+      className={`w-full max-w-4xl h-full max-h-full md:max-h-[700px] flex-col bg-surface-container-low rounded-md md:rounded-lg shadow-[0_0_30px_rgba(0,255,65,0.1)] border border-[#00FF41]/10 relative overflow-hidden ${
+        active ? "flex" : "hidden"
+      }`}
+    >
 
       {/* Window header — traffic lights */}
       <div className="h-9 sm:h-10 bg-surface-container-high border-b border-[#00FF41]/15 flex items-center justify-between px-3 sm:px-4 shrink-0">
@@ -232,6 +341,7 @@ export default function Chat() {
       {/* Chat history */}
       <div
         ref={messagesRef}
+        onScroll={onHistoryScroll}
         className="flex-1 overflow-y-auto p-3 sm:p-6 md:p-8 space-y-4 sm:space-y-6 font-headline text-sm scrollbar-hide bg-surface-container-lowest/40"
       >
         {/* Boot log */}
@@ -252,6 +362,9 @@ export default function Chat() {
               <p className="text-on-surface leading-relaxed crt-glow">
                 {renderGreeting(tr)}
               </p>
+              {/* On a phone there is no sidebar, so the profiles go here, on
+                  the first screen, instead of behind the menu. */}
+              <ProfileLinks className="mt-3 md:hidden" />
             </div>
 
             {/* Suggested openers. A visitor arriving cold does not know what this
@@ -289,14 +402,31 @@ export default function Chat() {
                 <span className="text-[0.78rem] font-bold tracking-widest">{tr.chat.assistant}</span>
               </div>
               <div className="bg-surface-container px-4 sm:px-5 py-3 sm:py-4 rounded-lg border-l-2 border-primary/30 max-w-[95%] sm:max-w-[90%]">
-                <p className="text-on-surface leading-relaxed crt-glow whitespace-pre-wrap">
-                  {msg.text}
-                  {loading && idx === messages.length - 1 && (
-                    <span className="inline-block w-2 h-4 bg-primary ml-1 cursor-blink align-middle" />
-                  )}
-                </p>
+                <RichText
+                  className="text-on-surface leading-relaxed crt-glow"
+                  text={msg.text}
+                  trailing={
+                    loading && idx === messages.length - 1 ? (
+                      <span className="inline-block w-2 h-4 bg-primary ml-1 cursor-blink align-middle" />
+                    ) : null
+                  }
+                />
                 {msg.meta && (
-                  <small className="block mt-2 text-error text-[0.78rem]">{msg.meta}</small>
+                  <small className={`block mt-2 text-[0.78rem] ${msg.retry ? "text-error" : "text-on-surface-variant"}`}>
+                    {msg.meta}
+                  </small>
+                )}
+                {/* Retry the question that failed. Only on the last exchange:
+                    a retry replaces it, so it has to be the one at the end. */}
+                {msg.retry && idx === messages.length - 1 && !loading && (
+                  <button
+                    type="button"
+                    onClick={() => send(null, msg.retry, { retry: true })}
+                    className="mt-3 min-h-[36px] px-3 inline-flex items-center gap-1.5 border border-[#00FF41]/35 bg-[#00FF41]/5 hover:bg-[#00FF41]/10 text-primary font-headline uppercase tracking-widest text-[0.74rem] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00FF41]"
+                  >
+                    <span className="material-symbols-outlined text-[1rem]" aria-hidden="true">refresh</span>
+                    {tr.chat.retry}
+                  </button>
                 )}
               </div>
             </div>
@@ -326,12 +456,15 @@ export default function Chat() {
       <form
         onSubmit={send}
         ref={composerRef}
+        data-chat-composer=""
         className="p-3 sm:p-5 md:p-6 bg-surface-container-low border-t border-[#00FF41]/10 shrink-0"
       >
         <div className="flex items-center gap-2 sm:gap-3">
           <span className="text-primary font-bold text-base sm:text-lg flicker">&gt;</span>
           <input
-            autoFocus
+            // Not on a phone: focusing on load opens the keyboard over the
+            // greeting before the visitor has read it.
+            autoFocus={!narrow}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={handleComposerKeyDown}
@@ -341,13 +474,25 @@ export default function Chat() {
             aria-label={tr.chat.placeholderShort}
             type="text"
           />
-          <button
-            type="submit"
-            disabled={loading || !question.trim()}
-            className="min-h-[44px] min-w-[64px] px-3 py-2 text-[0.78rem] sm:text-xs font-headline uppercase tracking-widest border border-[#00FF41]/35 text-primary bg-[#00FF41]/5 hover:bg-[#00FF41]/10 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {tr.chat.send}
-          </button>
+          {/* While an answer streams, the same place stops it. */}
+          {loading ? (
+            <button
+              type="button"
+              onClick={stop}
+              className="min-h-[44px] min-w-[64px] px-3 py-2 inline-flex items-center justify-center gap-1 text-[0.78rem] sm:text-xs font-headline uppercase tracking-widest border border-[#00FF41]/35 text-primary bg-[#00FF41]/10 hover:bg-[#00FF41]/20 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00FF41]"
+            >
+              <span className="material-symbols-outlined text-[1rem]" aria-hidden="true">stop</span>
+              {tr.chat.stop}
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!question.trim()}
+              className="min-h-[44px] min-w-[64px] px-3 py-2 text-[0.78rem] sm:text-xs font-headline uppercase tracking-widest border border-[#00FF41]/35 text-primary bg-[#00FF41]/5 hover:bg-[#00FF41]/10 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00FF41]"
+            >
+              {tr.chat.send}
+            </button>
+          )}
         </div>
         {TURNSTILE_SITE_KEY ? <div ref={turnstileRef} className="captcha-slot mt-3" /> : null}
       </form>

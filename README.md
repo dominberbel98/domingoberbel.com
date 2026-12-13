@@ -54,6 +54,7 @@ downstream is generated and must not be edited:
 data/profile.yml
       ├──→ data/kb/*.md                      one document per entity, for retrieval
       ├──→ data/kb/vocabulary.json           allowed proper nouns, for groundedness
+      ├──→ data/kb/profile_facts.json        dates, entity IDs and evidence for each skill
       └──→ frontend/public/data/profile.json certifications and skills, for the UI
 ```
 
@@ -63,16 +64,19 @@ python scripts/build_kb.py           # regenerate
 python scripts/index_documents.py    # re-embed (needs GOOGLE_API_KEY)
 ```
 
+The default build also copies the vocabulary and facts into `backend/` for Docker.
+With a custom `--kb-dir`, pass `--backend-dir` to publish those copies.
+
 The schema in `backend/app/profile_schema.py` enforces that ids are globally
 unique, that exactly one role is current, and that every `stack:` entry is a
 declared skill — a typo is a hard error rather than a new skill.
 
 ## How the assistant works
 
-The model is given search tools and decides what to look up, instead of keyword
-rules deciding for it. Facts are never in the prompt: it carries role, tone,
-scope and safety only, so the corpus is the source of truth rather than
-decoration.
+The model receives a profile card with durations and certification status
+computed for the request date. The initial search includes evidence for named
+skills. A follow-up can add up to two documents from a combined search of the
+previous and current questions. The model can search again for missing detail.
 
 - **Retrieval** — hybrid dense (`gemini-embedding-2`, asymmetric query/document
   task types) plus BM25, each min-max normalised and fused with the lexical half

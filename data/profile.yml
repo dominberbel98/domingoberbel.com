@@ -315,7 +315,9 @@ projects:
       - Tailwind CSS
       - Server-Sent Events
       - Docker
+      - Docker Compose
       - Azure
+      - Azure CLI
       - Azure Container Apps
       - Azure Static Web Apps
       - RAG

@@ -14,6 +14,7 @@ COPY app ./app
 # ground answers against — deploy_azure.sh checks for them before building.
 COPY embeddings_cache.json* ./
 COPY vocabulary.json* ./
+COPY profile_facts.json* ./
 
 # Run as non-root user to reduce attack surface
 RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app

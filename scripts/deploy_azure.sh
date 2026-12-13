@@ -127,7 +127,7 @@ fi
 BACKEND_IMAGE="ghcr.io/${GHCR_USERNAME}/rag-backend:${IMAGE_TAG}"
 BACKEND_IMAGE_LATEST="ghcr.io/${GHCR_USERNAME}/rag-backend:latest"
 
-# Both files must be inside backend/ — that is the Docker build context. The
+# All three files must be inside backend/ — that is the Docker build context. The
 # Dockerfile globs them so a missing file does not fail the build, which means an
 # image without them starts fine and silently answers without grounding.
 if [[ ! -f "$ROOT_DIR/backend/embeddings_cache.json" ]]; then
@@ -137,6 +137,11 @@ if [[ ! -f "$ROOT_DIR/backend/embeddings_cache.json" ]]; then
 fi
 if [[ ! -f "$ROOT_DIR/backend/vocabulary.json" ]]; then
   echo "Falta backend/vocabulary.json (guarda contra alucinaciones). Ejecuta primero:"
+  echo "  python scripts/build_kb.py"
+  exit 1
+fi
+if [[ ! -f "$ROOT_DIR/backend/profile_facts.json" ]]; then
+  echo "Falta backend/profile_facts.json (ficha y datos calculados). Ejecuta primero:"
   echo "  python scripts/build_kb.py"
   exit 1
 fi

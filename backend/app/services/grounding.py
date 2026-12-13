@@ -25,10 +25,9 @@ latency and risking a worse answer.
 
 The asymmetry that makes this tractable: **technology and product names are not
 translated.** MongoDB, Kubernetes, PostgreSQL and Terraform read the same in both
-languages, and they are the entire class that does real damage on a CV. Academic
-and descriptive phrases are what get translated, and they are multiword. So for a
-non-English answer the check considers single-token names only, and skips
-multiword phrases as presumed translations.
+languages. Academic and descriptive phrases often get translated. In Spanish
+we allow those multiword phrases while still checking acronyms and names
+with internal capitals, including when they open a sentence.
 """
 
 from __future__ import annotations
@@ -36,8 +35,12 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from typing import Any
 
-__all__ = ["GroundingResult", "check_answer", "extract_candidate_entities"]
+from app.services.profile_facts import technology_candidates
+from app.services.retrieval import RetrievalIndex
+
+__all__ = ["GroundingResult", "attribution_mismatches", "check_answer", "extract_candidate_entities"]
 
 # Capitalised words, optionally joined into a multiword name by connectors.
 # "and" is deliberately not a connector: it merges genuinely separate entities
@@ -89,7 +92,7 @@ _COMMON_WORDS = frozenset(
     january february march april may june july august september october november
     december monday tuesday wednesday thursday friday saturday sunday
     spain madrid seville sevilla almeria berlin bratislava slovakia germany england
-    espana espanol english spanish european europe erasmus
+    espana espanol ingles english spanish european europe erasmus
     data scientist science
     master grado licenciatura ingenieria universidad titulacion asignatura asignaturas
     matricula honor calificacion calificaciones nota notas estadistica marketing
@@ -98,15 +101,42 @@ _COMMON_WORDS = frozenset(
     """.split()
 )
 
-# A denial, in either language, on accent-folded text. "Doesn't" is written
-# with a straight or a curly apostrophe, and the model uses both.
-_DENIAL = re.compile(
-    r"\b(?:no|not|never|neither|nor|without|none|nunca|ni|sin|tampoco|ningun|ninguna|ninguno)\b"
-    r"|n['’]t\b"
+# "Not only" and "no tiene problemas" can affirm experience with a product.
+# Apply the same exclusions before and after the product name.
+_DENIAL_EXCLUSIONS = (
+    r"(?!\s+(?:only|just|solo|solamente|unicamente|(?:es|son)\s+lo\s+unico|"
+    r"(?:(?:tiene|hay)\s+)?problemas?|problems?|trouble|dudas?|doubt)\b)"
 )
+_DENIAL = re.compile(
+    r"(?:\b(?:no|not|never|neither|nor|without|none|cannot|nunca|ni|sin|tampoco|ningun|ninguna|ninguno)\b"
+    r"|n['’]t\b)" + _DENIAL_EXCLUSIONS
+)
+_CLAUSE_BREAK = re.compile(r"—|\b(?:but|however|pero|sino|aunque|sin embargo)\b")
+_COORDINATION = re.compile(r",|\b(?:and|or|y|o)\b", re.IGNORECASE)
+# Words that can introduce a subject without making it the object of a verb:
+# "Para Kubernetes y MongoDB no hay experiencia", "As for X and Y, neither is…".
+# Accent-folded. A verb ("usa", "trabaja") is never here, so "trabaja con MongoDB
+# y Kubernetes no consta" still flags MongoDB.
+_TOPIC_WORDS = frozenset(
+    """para sobre respecto de del a al en cuanto caso con el la los las lo su sus
+    perfil tecnologias herramientas as for regarding to about in his the profile case
+    of technologies tools both ambos ambas""".split()
+)
+# "Use" can also be a verb. Accept it only as part of the noun phrase.
+_TOPIC_NOUN = re.compile(r"\b(?:el uso de|(?:his|the) use of)\b")
+_NEGATED_PREDICATE = re.compile(
+    r"[ \t]+(?:(?:itself|there (?:is|are))\s+)?"
+    r"(?:no\b|not\b|tampoco\b|neither\b|ninguno\b|ninguna\b|"
+    r"(?:is|are|was|were|does|do|has|have)(?:\s+not|n['’]t)\b)"
+    + _DENIAL_EXCLUSIONS
+)
+# Keep a label with its negative predicate across sentence and clause splits.
+_DENIED_LABEL = re.compile(r"[:—](?=" + _NEGATED_PREDICATE.pattern + r")")
+_NAME_WORD = re.compile(r"\w+(?:[.-]\w+)*(?:\+\+|#)?")
+_CONJUNCTIONS = frozenset({"and", "or", "nor", "y", "e", "o", "u", "ni"})
 
-# "APIs", "KPIs", "LLMs": an acronym's plural is supported when the acronym is.
-_ACRONYM_PLURAL = re.compile(r"^[A-Z0-9]{2,}s$")
+# Only a lowercase final s is plural. AWS and OS are distinct from AW and O.
+_ACRONYM = re.compile(r"\b([A-Z][A-Z0-9]+)s?\b")
 
 # Spanish morphology on accent-folded text. In a Spanish answer the model
 # sometimes capitalises an ordinary word mid-sentence ("comercio Internacional"),
@@ -134,26 +164,94 @@ def _sentences(text: str) -> list[str]:
     return [f for f in fragments if f]
 
 
+def _has_internal_capital(word: str) -> bool:
+    return any(c.isupper() for c in word[1:])
+
+
 def _sentence_initial_terms(text: str) -> set[str]:
     """Words capitalised only because they open a sentence or a list item."""
     initials: set[str] = set()
     for fragment in _sentences(text):
         match = re.match(r"[A-Z][\w&+-]*", fragment)
-        if match:
+        # A leading capital is grammatical. Internal capitals in MongoDB or
+        # LLM still identify a name, including at the start of a list item.
+        if match and not _has_internal_capital(match.group(0)):
             initials.add(_fold(match.group(0)))
     return initials
 
 
-def _only_denied(term: str, text: str) -> bool:
-    """True when every sentence that names `term` is a denial.
+def _paired_names(question: str, answer_words: set[str]) -> set[str]:
+    """Names on either side of a conjunction, independent of the question's verb.
 
-    Asked "Has he used Kubernetes?", the right answer names Kubernetes to say
-    he has not. Without this, that sentence was dropped as a fabrication and
-    the visitor got the sentence after it with no answer in front.
+    In "¿Utiliza Kubernetes y MongoDB?", Kubernetes may look like an ordinary
+    sentence opener in the reply. Count it only if repeated as a name there.
     """
-    folded = _fold(term)
-    naming = [s for s in (_fold(s) for s in _sentences(text)) if folded in s]
-    return bool(naming) and all(_DENIAL.search(s) for s in naming)
+    groups = [_NAME_WORD.findall(part) for part in _COORDINATION.split(question)]
+    capitals = {word.casefold(): word for word in answer_words if word[0].isupper()}
+    paired: set[str] = set()
+    for left, right in zip(groups, groups[1:]):
+        if left and right:
+            pair = (left[-1], right[0])
+            # "¿Qué estudió y dónde?" must not turn "Estudió" into a product.
+            if all(w[0].isupper() for w in pair) or all(w.casefold() in capitals for w in pair):
+                paired.update(capitals[w.casefold()] for w in pair if w.casefold() in capitals)
+    return paired
+
+
+def _denial_before(before: str, after: str, asked_names: set[str]) -> bool:
+    """Share a negation across a list of names, stopping at a new predicate."""
+    parts = _COORDINATION.split(before)
+    if _DENIAL.search(parts[-1]):
+        return True
+    # Check the whole item, even for one component of "AWS SageMaker".
+    item = parts[-1] + " " + _COORDINATION.split(after, maxsplit=1)[0]
+    for previous in reversed(parts[:-1]):
+        if any(w not in asked_names for w in _NAME_WORD.findall(item)):
+            break
+        if _DENIAL.search(previous):
+            return True
+        item = previous
+    return False
+
+
+def _only_denied(term: str, text: str, asked_names: set[str]) -> bool:
+    """Require a local denial for every mention of a visitor-supplied name.
+
+    "He uses MongoDB, not Kubernetes" must not license both products. A
+    negation after the name only counts in forms like "X is not listed".
+    """
+    name = re.compile(rf"(?<!\w){re.escape(_fold(term))}(?!\w)")
+    # "- **X:** no consta", "- **X**: no consta" and "- X: no consta"
+    # must all reach the same clause, regardless of Markdown or token splits.
+    plain = _DENIED_LABEL.sub("", _fold(text.replace("**", "")))
+    mentioned = False
+    for sentence in _sentences(plain):
+        for clause in _CLAUSE_BREAK.split(sentence):
+            for match in name.finditer(clause):
+                mentioned = True
+                before, after = clause[: match.start()], clause[match.end() :]
+                if _denial_before(before, after, asked_names):
+                    continue
+                # The whole subject must be a list of names. Splitting the
+                # prefix at "and" would lose the verb in "he uses Azure and
+                # MongoDB, Kubernetes is not listed". A comma can introduce a
+                # new subject, as in "En su perfil, X e Y no constan".
+                predicate = _NEGATED_PREDICATE.search(after)
+                if not predicate:
+                    return False
+                # Check the lead even when the negation immediately follows
+                # the name: "usa X no Y" is an assertion about X.
+                lead = _TOPIC_NOUN.sub(" ", before.rsplit(",", 1)[-1])
+                between = after[: predicate.start()]
+                if any(
+                    w not in asked_names and w not in _CONJUNCTIONS and w not in _TOPIC_WORDS
+                    for w in _NAME_WORD.findall(lead)
+                ) or any(
+                    w not in asked_names and w not in _CONJUNCTIONS
+                    for w in _NAME_WORD.findall(between)
+                ):
+                    return False
+    return mentioned
 
 
 def extract_candidate_entities(text: str) -> list[str]:
@@ -189,7 +287,7 @@ def extract_candidate_entities(text: str) -> list[str]:
 
 
 def _parts(term: str) -> list[str]:
-    return [p for p in _SPLIT_PARTS.split(_fold(term)) if p and p not in {"de", "del", "la", "of", "the"}]
+    return [p for p in _SPLIT_PARTS.split(term) if p and p not in {"de", "del", "la", "of", "the"}]
 
 
 def check_answer(
@@ -212,18 +310,42 @@ def check_answer(
 
     haystack = _fold(" ".join(retrieved_texts))
     allowed = {_fold(term) for term in vocabulary}
+    # A compound can draw its parts from separate entries, e.g. "LLMs" and
+    # "OpenAI API" support "LLM APIs". Preserve case until plural removal.
+    acronyms = set(_ACRONYM.findall(" ".join([*retrieved_texts, *vocabulary])))
     asked = _fold(question)
     initials = _sentence_initial_terms(answer)
     translated = language != "en"
 
     def supported(term: str) -> bool:
         folded = _fold(term)
-        if folded in allowed or folded in haystack:
+        if folded in allowed:
             return True
-        return bool(_ACRONYM_PLURAL.match(term)) and supported(term[:-1])
+        acronym = _ACRONYM.fullmatch(term)
+        if acronym:
+            return acronym[1] in acronyms or bool(re.search(rf"\b{folded}\b", haystack))
+        return folded in haystack
 
     unsupported: list[str] = []
-    for term in extract_candidate_entities(answer):
+    candidates = extract_candidate_entities(answer)
+    # "Kubernetes lo usa en producción" looks like a grammatical opener.
+    # A product explicitly queried by the visitor still needs evidence, even
+    # at the start of a bullet or if the model changed its capitalisation.
+    asked_names = set()
+    if question:
+        words = set(_NAME_WORD.findall(answer))
+        folded_words = {word.casefold() for word in words}
+        products = technology_candidates(question)
+        products.extend(sorted(_paired_names(question, words)))
+        for term in products:
+            # Only distinctive casing (MongoDB, AWS) warrants matching a
+            # lowercase echo. "Clientes" in a question can just mean clients.
+            echoed = term in words or (_has_internal_capital(term) and term.casefold() in folded_words)
+            if term in words:
+                asked_names.add(_fold(term))
+            if echoed and term not in candidates:
+                candidates.append(term)
+    for term in candidates:
         if supported(term):
             continue
 
@@ -233,7 +355,13 @@ def check_answer(
         # Judged before the opener is stripped below, or "- Estadística Avanzada"
         # loses its first word and "Avanzada" is flagged on its own.
         if translated and " " in term:
-            continue
+            # Translations can contain acronyms but cannot justify a new one
+            # or an unsupported product name such as "MongoDB APIs".
+            if all(
+                not _has_internal_capital(p) or supported(p) or _fold(p) in _COMMON_WORDS
+                for p in _parts(term)
+            ):
+                continue
         if translated and _SPANISH_WORD.match(_fold(term)):
             continue
 
@@ -246,20 +374,85 @@ def check_answer(
                 continue
 
         folded = _fold(term)
-        if asked and folded in asked and _only_denied(term, answer):
+        if (
+            asked and re.search(rf"(?<!\w){re.escape(folded)}(?!\w)", asked)
+            and _only_denied(term, answer, asked_names)
+        ):
             continue
 
         # A compound whose every part is individually accounted for is a
         # rephrasing, not an invention: the model writes "machine-learning" and
         # "customer-scoring" for things the corpus spells with a space. A genuine
         # fabrication still fails, because a part is missing — "mongo-db" has no
-        # "mongo". Parts that are ordinary words never count as support.
+        # "mongo".
         parts = _parts(term)
-        if parts and all(
-            p in haystack or p in allowed or p in _COMMON_WORDS for p in parts
-        ):
+        if parts and all(supported(p) or _fold(p) in _COMMON_WORDS for p in parts):
             continue
 
-        unsupported.append(term)
+        if term not in unsupported:
+            unsupported.append(term)
 
     return GroundingResult(ok=not unsupported, unsupported=unsupported)
+
+
+# The generated names are often much longer than what fits in a sentence.
+# Only use a shorthand when its project exists in this version of the profile.
+_PROJECT_ALIASES = {
+    "project:tfm-tourism-recommender": ("TUI", "TFM", "master's thesis", "trabajo de fin de máster"),
+    "project:portfolio-chatbot": (
+        "portfolio", "portafolio", "chatbot", "asistente RAG", "RAG assistant"
+    ),
+    "project:laliga-dashboard": ("La Liga", "LaLiga"),
+    "project:credit-scoring": ("credit scoring", "scoring crediticio"),
+    "project:product-recommender": ("product recommender", "recomendador de productos"),
+}
+
+# A comparison can name a technology precisely to distinguish it from the
+# one deployed. Only diagnostics skip these, never the entity check above.
+_CONTRAST = re.compile(r"\b(?:rather than|instead of|en vez de|en lugar de)\b")
+
+
+def _mentions(text: str, name: str) -> bool:
+    return bool(name and re.search(rf"(?<!\w){re.escape(_fold(name))}(?!\w)", text))
+
+
+def attribution_mismatches(
+    answer: str, facts: dict[str, Any], index: RetrievalIndex
+) -> list[tuple[str, str]]:
+    """Diagnostic only. Co-occurrence does not prove a false attribution.
+
+    Check single-entity statements against the whole index, including entries
+    outside the retrieval window. Omit comparisons and explicit denials.
+    """
+    if not facts or not facts["skills"]:
+        return []
+    entities = [(r["id"], (r["company"], r.get("title", ""))) for r in facts["roles"]]
+    entities.extend(
+        (p["id"], (p["name"], *_PROJECT_ALIASES.get(p["id"], ())))
+        for p in facts["projects"]
+    )
+    # Longest first so "Docker Compose" does not also count as "Docker".
+    skills = {_fold(s): s for s in facts["skills"] if s}
+    alternatives = "|".join(re.escape(s) for s in sorted(skills, key=len, reverse=True))
+    mentions = re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)")
+    mismatches = []
+    for fragment in re.split(r"(?<=[.!?])\s+|\n+", answer):
+        sentence = _fold(fragment).replace("’", "'")
+        if not sentence or _DENIAL.search(sentence) or _CONTRAST.search(sentence):
+            continue
+        ids = {
+            eid for eid, names in entities if any(_mentions(sentence, name) for name in names)
+        }
+        if len(ids) != 1:
+            continue
+        entity_id = ids.pop()
+        doc = index.get(entity_id)
+        if doc is None:
+            continue  # Cannot rule out a literal mention in a missing entry.
+        source = _fold(doc.text)
+        for term in dict.fromkeys(mentions.findall(sentence)):
+            skill = skills[term]
+            evidence = facts["skills"][skill]["evidence"]
+            if not any(e["id"] == entity_id for e in evidence) and not _mentions(source, skill):
+                mismatches.append((entity_id, skill))
+    return mismatches

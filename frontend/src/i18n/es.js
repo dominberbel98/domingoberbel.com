@@ -29,10 +29,17 @@ export const t = {
   app: {
     brand: "NEURAL_LINK_DS_V1.0",
     loadingSection: "Cargando…",
+    sectionError: "Esta sección no se ha podido cargar. Recarga la página para intentarlo de nuevo.",
     pageHeading: "Domingo Berbel — Data Scientist",
     owner: "DOMINGO BERBEL",
-    workspace: "DS_WORKSPACE",
-    session: "SESIÓN: DATA_EXPLORER",
+    role: "Data Scientist",
+    focus: "Madrid · ML · RAG · agentes LLM",
+    links: {
+      label: "Perfiles y contacto",
+      linkedin: "LinkedIn",
+      github: "GitHub",
+      email: "Correo",
+    },
     menuLabel: "Menú",
     mascotTitle: "¿Qué es esto?",
     mascotLead:
@@ -95,6 +102,9 @@ export const t = {
     placeholder: "PREGUNTA POR MODELOS, HERRAMIENTAS O EXPERIENCIA...",
     placeholderShort: "Pregunta por mi experiencia…",
     send: "Enviar",
+    stop: "Parar",
+    stopped: "Detenido.",
+    retry: "Reintentar",
     connectionError: "No se ha podido contactar con el servidor.",
 
     greeting:

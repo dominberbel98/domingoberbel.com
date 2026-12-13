@@ -89,6 +89,10 @@ def test_tokenize_keeps_dotted_and_hyphenated_product_names():
     assert "node.js" in tokens
 
 
+def test_tokenize_matches_skills_at_sentence_boundaries():
+    assert tokenize("Linux. Bash. R. Node.js. The.") == ["linux", "bash", "r", "node.js"]
+
+
 def test_tokenize_drops_the_subjects_own_name():
     """It appears in nearly every document, so it discriminates nothing."""
     assert tokenize("Que estudio Domingo Berbel") == ["estudio"]

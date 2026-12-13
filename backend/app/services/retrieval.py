@@ -68,10 +68,12 @@ def tokenize(text: str) -> list[str]:
     """
     folded = unicodedata.normalize("NFKD", text.lower())
     folded = "".join(c for c in folded if not unicodedata.combining(c))
+    # Skills are rendered as "- Linux. ...". Keep internal dots in names like
+    # "node.js" but strip sentence punctuation before matching and filtering.
+    tokens = (word.rstrip(".") for word in _TOKEN.findall(folded))
     return [
-        t
-        for t in _TOKEN.findall(folded)
-        if t not in _STOPWORDS and t not in _CORPUS_STOPWORDS and len(t) > 1
+        t for t in tokens
+        if t not in _STOPWORDS and t not in _CORPUS_STOPWORDS and (len(t) > 1 or t == "r")
     ]
 
 
@@ -157,6 +159,13 @@ class RetrievalIndex:
 
         self.vocabulary = vocabulary
         self.model = model
+        # The prefetch checks visitor terms against the full corpus on every
+        # request. Share this immutable text across requests like the BM25 index.
+        self.corpus_text = "\n".join(f"{d.title}\n{d.text}" for d in documents)
+        if documents and vocabulary:
+            # The generated vocabulary also carries institution initials such
+            # as CUB that the prose spells out. Do not report them as missing.
+            self.corpus_text += "\n" + "\n".join(sorted(vocabulary))
         self._matrix = self._build_matrix(documents)
         self._bm25 = self._build_bm25(documents)
 

@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     # data/kb/. initialize_cache tries the configured path then the other.
     vocabulary_path: str = "vocabulary.json"
     vocabulary_path_fallback: str = "data/kb/vocabulary.json"
+    profile_facts_path: str = "profile_facts.json"
+    profile_facts_path_fallback: str = "data/kb/profile_facts.json"
 
     # Product guardrails
     contact_emails: str = ""

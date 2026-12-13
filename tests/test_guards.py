@@ -181,6 +181,20 @@ def test_an_out_of_scope_question_is_still_billed():
     assert result.out_of_scope and result.tokens == 900
 
 
+@pytest.mark.parametrize("streaming", [False, True])
+def test_rejected_rewrite_still_counts_both_completions(streaming):
+    agent = _agent([
+        _turn(text="He uses MongoDB.", tokens=900),
+        _turn(text="He uses Kubernetes.", tokens=800),
+    ])
+    if streaming:
+        *_, result = agent.answer_stream("Stack?", language="en")
+    else:
+        result = agent.answer("Stack?", language="en")
+    assert result.regenerated and "LinkedIn" in result.answer
+    assert result.tokens == agent.tokens_used == 1_700
+
+
 # ── the pre-LLM content filter ──────────────────────────────────────────────
 
 # Professional questions the substring filter refused without the model ever

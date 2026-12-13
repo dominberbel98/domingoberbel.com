@@ -193,17 +193,26 @@ body {
 }
 .mascot-antenna { animation: mascot-antenna 2.4s ease-in-out infinite; }
 
-/* A newly added animation has to honour the preference. This covers the mascot
- * only; the pre-existing flicker, scanline and matrix animations are still
- * unguarded site-wide. */
+/* Every looping animation honours the preference: the mascot, and the flicker
+ * (a 10 Hz loop on the prompt, the status dot and every loading label) and
+ * the blinking cursor, which used to run regardless. */
 @media (prefers-reduced-motion: reduce) {
   .mascot-bob,
-  .mascot-antenna {
+  .mascot-antenna,
+  .flicker,
+  .cursor-blink {
     animation: none;
   }
   .mascot-antenna {
     box-shadow: 0 0 6px 1px rgba(0, 255, 65, 0.8);
   }
+}
+
+/* The scanlines sit over everything, text included, and darken it a little.
+ * That is the look; for someone who asked the system for more contrast it is
+ * only a cost. */
+@media (prefers-contrast: more) {
+  .scanline-overlay { display: none; }
 }
 
 /* ── Motion layer ───────────────────────────────────────────────────────────
@@ -389,14 +398,23 @@ body {
  *   2.15 – 4.40 s  holds the last frame, breathing
  *   4.40 – 4.90 s  a small hop, then down behind the bar
  *
- * Two sizes. From 1680px there is an empty gap beside the chat window (which
- * is at most 896px wide), and the figure stands in it at full size: about
- * 200 px tall on a 2000 px wide window. Below that, down to a phone, there is
- * no gap, so it is small enough to sit in the corner of the chat for the five
- * time it is there; it ignores the pointer, so the send button under it still
- * works, and it holds its pose for 0.75 s instead of 2.25 s (thumbs-rise-short,
- * 3.4 s in all) so that button is not hidden for long. Never shown with reduced motion: it is decoration, so the
- * alternative to animating it is not showing it.
+ * Size comes from the breakpoints below: 104 px tall on a phone, 128 px from
+ * 768 px, and from 1680 px up to about 200 px on a 2000 px wide window.
+ *
+ * Where it stands is measured by ThumbsUp.jsx, which adds one of two classes:
+ *
+ *   --side      the default box below clears the chat window, so it stands on
+ *               the footer bar beside the chat and plays the full 4.9 s.
+ *   --composer  that box would overlap the chat. ThumbsUp.jsx moves the stage
+ *               onto the top edge of the chat's composer, at the chat's right
+ *               edge, so it comes out of that bar instead and the input and
+ *               send button below it stay visible. It holds its pose for
+ *               0.75 s instead of 2.25 s (thumbs-rise-short, 3.4 s in all),
+ *               since it now stands over the end of the conversation.
+ *
+ * It used to stand on the footer at every width, and below 1680 px that put it
+ * on top of the send button. Never shown with reduced motion: it is
+ * decoration, so the alternative to animating it is not showing it.
  */
 .thumbs-up {
   --thumbs-height: 104px;
@@ -442,11 +460,9 @@ body {
 }
 @media (prefers-reduced-motion: no-preference) {
   .thumbs-up { display: block; }
-  .thumbs-up.is-playing .thumbs-figure { animation: thumbs-rise-short 3.4s linear both; }
+  .thumbs-up--side.is-playing .thumbs-figure { animation: thumbs-rise 4.9s linear both; }
+  .thumbs-up--composer.is-playing .thumbs-figure { animation: thumbs-rise-short 3.4s linear both; }
   .thumbs-up.is-playing .thumbs-strip { animation: thumbs-frames 1.35s steps(15) 0.8s both; }
-}
-@media (prefers-reduced-motion: no-preference) and (min-width: 1680px) {
-  .thumbs-up.is-playing .thumbs-figure { animation: thumbs-rise 4.9s linear both; }
 }
 
 @keyframes thumbs-rise {

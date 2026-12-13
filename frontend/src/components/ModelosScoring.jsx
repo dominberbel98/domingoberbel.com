@@ -312,11 +312,21 @@ function deriveExtras(a) {
   };
 }
 
+/**
+ * The applicant as the model sees it: the sliders plus the two ratios derived
+ * from them. The gauge and the drivers panel must both score this, or they
+ * disagree — the drivers panel once read the ratios as 0 and showed a 55 000 €
+ * loan as raising the score while the gauge was penalising it.
+ */
+function withExtras(a) {
+  return { ...a, ...deriveExtras(a) };
+}
+
 function InteractiveScorecard({ weights, levels, scorecard, applicant, setApplicant }) {
   const tr = useT();
   const fields = useMemo(() => sliderFields(tr), [tr]);
   const result = useMemo(() => {
-    const full = { ...applicant, ...deriveExtras(applicant) };
+    const full = withExtras(applicant);
     const prob = predictWithLR(weights, full);
     const score = probToScore(prob, scorecard);
     return { prob, score, band: bandFromScore(score) };
@@ -376,8 +386,11 @@ function InteractiveScorecard({ weights, levels, scorecard, applicant, setApplic
                 {applicant[f.key]}{f.unit ? ` ${f.unit}` : ""}
               </span>
             </div>
+            {/* The label above is a plain span, so the slider names itself. */}
             <input
               type="range" min={f.min} max={f.max} step={f.step} value={applicant[f.key]}
+              aria-label={f.label}
+              aria-valuetext={`${applicant[f.key]}${f.unit ? ` ${f.unit}` : ""}`}
               onChange={(e) => setApplicant((s) => ({ ...s, [f.key]: Number(e.target.value) }))}
               className="w-full h-1 appearance-none bg-[#00FF41]/20 rounded outline-none accent-[#00FF41]"
             />
@@ -391,6 +404,7 @@ function InteractiveScorecard({ weights, levels, scorecard, applicant, setApplic
               {feat === "loan_purpose" ? tr.scoring.features.loan_purpose : tr.scoring.features.home_ownership}
             </span>
             <select
+              aria-label={feat === "loan_purpose" ? tr.scoring.features.loan_purpose : tr.scoring.features.home_ownership}
               value={applicant[feat]}
               onChange={(e) => setApplicant((s) => ({ ...s, [feat]: e.target.value }))}
               className="bg-black/40 border border-[#00FF41]/20 text-[#00FF41] text-[0.78rem] font-headline uppercase px-2 py-1 rounded outline-none focus:border-[#00FF41]/50"
@@ -424,13 +438,14 @@ function InteractiveScorecard({ weights, levels, scorecard, applicant, setApplic
  * a positive z contribution is drawn as a negative effect on the score.
  */
 function scoreDrivers(weights, applicant) {
+  const full = withExtras(applicant);
   const rows = [];
   for (const f of weights.numerical) {
-    const value = Number(applicant[f.feature] ?? 0);
+    const value = Number(full[f.feature] ?? 0);
     rows.push({ feature: f.feature, z: ((value - f.mean) / (f.std || 1)) * f.coef });
   }
   for (const c of weights.categorical) {
-    if (String(applicant[c.feature]) === String(c.level)) {
+    if (String(full[c.feature]) === String(c.level)) {
       rows.push({ feature: c.feature, z: c.coef });
     }
   }

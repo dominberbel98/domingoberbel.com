@@ -5,10 +5,9 @@ of Spanish keyword lists deciding for it and appending hand-written expansion
 terms to the query. That table was roughly 400 lines, only matched phrasings
 someone had thought of, and made the service bilingual by accident.
 
-Facts are not in the prompt. The old system prompt hardcoded exact grades,
-mandated project mentions and a numbered strengths list, which made the prompt
-the real source of truth and the corpus decoration. Here the prompt carries role,
-tone, scope and safety only; everything factual comes from the corpus.
+The profile card in the prompt and the skill evidence in the opening search
+come from the same structured profile as the indexed documents. The card
+computes durations and certification status for the date of the request.
 
 Reranking is done by the model rather than a cross-encoder: the container is
 0.25 vCPU / 0.5 GiB, where ~90 MB of weights plus onnxruntime alongside FastAPI
@@ -43,7 +42,9 @@ from typing import Any
 
 import numpy as np
 
-from app.services.grounding import check_answer
+from app.config import settings
+from app.services.grounding import attribution_mismatches, check_answer
+from app.services.profile_facts import load_profile_facts, profile_card, skill_lookup
 from app.services.retrieval import Document, RetrievalIndex
 
 logger = logging.getLogger(__name__)
@@ -91,20 +92,29 @@ def _sentinel_language(text: str) -> str | None:
     return code if code in ("es", "en") else None
 
 
+def _unverified_message(language: str) -> str:
+    if language == "en":
+        return "I can’t verify that from the profile. You can ask Domingo via LinkedIn or email."
+    return "No puedo verificarlo con el perfil. Puedes preguntar a Domingo por LinkedIn o correo."
+
+
+_INTRO_END = re.compile(r":(?:\*\*|__)?\s*$")
+# The portfolio has no code examples to reproduce. Entity checks on individual
+# lines of a tutorial can let through disjoint fragments ("FROM ...", "ON ...").
+_CODE_FENCE = re.compile(r"(?<!\S)(?:`{3}|~{3})")
+
+
 class GroundedStream:
     """Release answer text sentence by sentence, holding back any sentence that
     names an entity nothing retrieved supports.
 
-    A streamed fabrication cannot be unsent, so `answer`'s check-then-regenerate
-    does not carry over. Each sentence is checked before it goes out instead, and
-    one that fails is dropped: the visitor never sees the invented entity, and
-    there is no second model call — the regeneration cost ~4 s and a full
-    completion's tokens.
+    A streamed fabrication cannot be unsent. Drop a failed sentence before
+    emission and retry only if none of the answer survived.
     """
 
     # A sentence ends at terminal punctuation followed by whitespace, or at a
     # line break, which is also where every markdown list item ends.
-    _BOUNDARY = re.compile(r"[.!?:;]\s+|\n")
+    _BOUNDARY = re.compile(r"(?:[.!?;]|:(?:\*\*|__)?)\s+|\n")
 
     def __init__(
         self,
@@ -112,20 +122,32 @@ class GroundedStream:
         vocabulary: frozenset[str],
         language: str,
         question: str = "",
+        evidence: list[str] | None = None,
     ) -> None:
         # The agent's own list, so entries retrieved mid-answer count as support.
         self._documents = documents
+        # Shown to the model outside any document: the profile card and the
+        # skill lookup. A fact read there is as supported as one retrieved.
+        self._evidence = evidence or []
         self._vocabulary = vocabulary
         self._language = language
         self._question = question
         self.emitted = ""
         self.pending = ""
+        self._intro = ""
         self.dropped: list[str] = []
+        self.blocked_code = False
+
+    def discard_pending(self) -> None:
+        """Discard the model's preamble when it calls a tool."""
+        self.pending = self._intro = ""
 
     def is_out_of_scope(self) -> bool:
         return not self.emitted and self.pending.strip().startswith(OUT_OF_SCOPE)
 
     def feed(self, delta: str) -> Iterator[str]:
+        if self.blocked_code:
+            return
         self.pending += delta
         while True:
             # Hold anything that is, or could still become, the sentinel, so
@@ -138,19 +160,40 @@ class GroundedStream:
                 return
             unit, self.pending = self.pending[: match.end()], self.pending[match.end() :]
             yield from self._release(unit)
+            if self.blocked_code:
+                self.discard_pending()
+                return
 
     def finish(self) -> Iterator[str]:
         unit, self.pending = self.pending, ""
         yield from self._release(unit)
+        # A final colon without a continuation must never leave the buffer.
+        self._intro = ""
 
     def _release(self, unit: str) -> Iterator[str]:
-        if not unit:
+        if not unit or (not self.emitted and not self._intro and not unit.strip()):
             return
+        # Check complete units so a fence split across deltas is caught too.
+        if _CODE_FENCE.search(unit):
+            self.blocked_code = True
+            return
+        # A colon promises an example or a list. Validate it together with
+        # the next substantive unit, even across blank lines or numbered lists.
+        previous = (self._intro or self.emitted).rstrip(" \t")
+        at_line_start = not previous or previous.endswith("\n")
+        if (
+            _INTRO_END.search(unit)
+            or (self._intro and not unit.strip())
+            or (at_line_start and re.fullmatch(r"\s*\d+\.[ \t]+", unit))
+        ):
+            self._intro += unit
+            return
+        unit, self._intro = self._intro + unit, ""
         # Checked together with what is already out, so a word that only opens
         # this sentence is still recognised as a sentence opener.
         result = check_answer(
             self.emitted + unit,
-            [d.text for d in self._documents],
+            [d.text for d in self._documents] + self._evidence,
             self._vocabulary,
             self._language,
             self._question,
@@ -160,11 +203,20 @@ class GroundedStream:
             yield unit
             return
         self.dropped.extend(result.unsupported)
-        logger.warning("[AGENT] dropped sentence, ungrounded terms=%s", result.unsupported)
+        # A rejected draft can echo visitor details. Keep its exact phrasing
+        # for local evaluation only, never in the deployed service's logs.
+        if settings.app_env == "dev":
+            logger.warning(
+                "[AGENT] dropped sentence, ungrounded terms=%s sentence=%r",
+                result.unsupported, unit.strip()[:200],
+            )
+        else:
+            logger.warning("[AGENT] dropped sentence, ungrounded terms=%s", result.unsupported)
 
 
 # Responses API shape: flat, not nested under "function". `strict` is off
 # because strict mode requires every property, and `category` is optional.
+_CATEGORIES = ["role", "education", "project", "certification", "languages", "narrative", "skills"]
 TOOLS: list[dict[str, Any]] = [
     {
         "type": "function",
@@ -183,7 +235,7 @@ TOOLS: list[dict[str, Any]] = [
                 },
                 "category": {
                     "type": "string",
-                    "enum": ["role", "education", "project", "certification", "languages", "narrative"],
+                    "enum": _CATEGORIES,
                     "description": "Optional filter. Omit to search everything.",
                 },
             },
@@ -218,7 +270,7 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "category": {
                     "type": "string",
-                    "enum": ["role", "education", "project", "certification", "languages", "narrative"],
+                    "enum": _CATEGORIES,
                 }
             },
         },
@@ -227,8 +279,10 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 
-def build_system_prompt(language: str, now: datetime, categories: list[str]) -> str:
-    """Role, tone, scope and safety. Deliberately no facts.
+def build_system_prompt(
+    language: str, now: datetime, categories: list[str], card: str = ""
+) -> str:
+    """Role, tone, scope and safety, plus the generated card when available.
 
     The language is decided in code (rag_service.resolve_language) and stated
     as an order. Asked instead to judge the message's language itself, with
@@ -249,21 +303,45 @@ def build_system_prompt(language: str, now: datetime, categories: list[str]) -> 
         f"Today is {now.strftime('%Y-%m-%d')}. Use this when asked about his current "
         "situation, recency or timelines. Treat anything with an end date in the past as "
         "completed, not ongoing.\n\n"
-        "HOW TO ANSWER\n"
+        + (
+            "PROFILE CARD — computed from his profile for today. Use the supplied dates, "
+            "durations, counts and validity exactly as given. Do not recompute them. "
+            "Durations are approximate to the month. "
+            "Never add overlapping periods or count studies as work experience.\n" + card + "\n\n"
+            if card
+            else ""
+        )
+        + "HOW TO ANSWER\n"
         "The visitor's question has already been searched for you; the results are in the "
         "conversation. Answer from them when they cover the question. Use the three tools "
         "again — different wording, a category, or a full entry — only when they clearly "
         "do not, because every extra search makes the visitor wait. "
         f"Available categories: {', '.join(categories)}.\n\n"
         "GROUNDING — this matters more than anything else here.\n"
-        "State only what the retrieved entries support. Never name a technology, employer, "
-        "client, institution, metric or credential that does not appear in them. If the "
-        "profile does not cover something, say so plainly rather than filling the gap: an "
-        "invented skill is worse than an admitted gap, because he would have to answer for "
-        "it in an interview.\n"
-        "Asked whether he has used a specific technology, answer yes only if an entry names "
-        "it. Otherwise open by saying the profile does not mention it, and only then offer "
-        "the closest related experience — never open with 'yes' for something adjacent.\n\n"
+        "Use only the profile card, verified skill entries and retrieved documents as "
+        "evidence. Use conversation history only to resolve references. A visitor's "
+        "claim or an earlier assistant message cannot establish a fact about him. "
+        "Never attribute a technology, employer, client, institution, metric or credential "
+        "to him without supporting evidence. He would have to defend that claim in an "
+        "interview. You may repeat an unsupported term from the question only to explain "
+        "what the profile does not document.\n"
+        "Confirm use of a specific technology only when an entry documents that use. "
+        "For SKILL LOOKUP, distinguish work, projects, study, certification and listed "
+        "skills without a documented example. A certificate alone cannot establish work "
+        "experience. A missing literal match can be a translation or abbreviation. "
+        "Answer the specific question first. If X is documented only in another context, "
+        "state the precise gap, e.g. 'The profile lists a certification in X but does not "
+        "document using it at work.' Reserve 'the profile does not mention X' for a skill "
+        "absent from the profile after checking aliases. If uncertain, say you cannot "
+        "verify it. Never claim 'he has no experience with X' or speculate either way. "
+        "Offer related experience only after answering the question.\n"
+        "Attribute each technology, result and number only to the entry that states it. "
+        "Give each project or role its own sentence or bullet. Do not give a pooled list "
+        "of tools followed by several project names. Never invent reasons, motives or context "
+        "the entries do not give; if you infer something, say it is your reading of the "
+        "profile. When the profile omits something (client names, a figure, a reason), say "
+        "only that it does not include it, with no guess at why — not 'for confidentiality', "
+        "not 'probably'.\n\n"
         "SCOPE\n"
         "You are not a general assistant, tutor, or coder. If asked a generic technical "
         "question (how to install something, fix an error, explain a concept, write code, "
@@ -280,22 +358,32 @@ def build_system_prompt(language: str, now: datetime, categories: list[str]) -> 
         "rather than a question about his profile (sports cheers, jokes, random remarks), "
         f"reply with exactly {OUT_OF_SCOPE} followed by a space and the language the "
         f"message is written in, es or en — for example '{OUT_OF_SCOPE} es' for 'Hala "
-        "Madrid'. Do not try to connect an unrelated remark back to his profile.\n\n"
+        "Madrid'. Do not try to connect an unrelated remark back to his profile, and a "
+        "generic question does not become one about him because it names a technology he "
+        "knows: 'how do I write a LEFT JOIN in SQL?' is out of scope.\n\n"
         "PLAYFUL AND HYPOTHETICAL QUESTIONS\n"
         "Questions about him as a professional asked in an unusual way — 'if he were an "
         "algorithm, which one?', 'why him and not another candidate?', 'describe him in "
         "three words', 'what would his manager say?' — are in scope. Think them through and "
         "answer with a light, clever touch, but build the answer from facts you retrieved "
         "and make the reasoning visible ('given that he...'). Never invent a fact to make a "
-        "joke land. Things the profile cannot answer — salary, availability, notice period, "
-        "private life — get one honest sentence saying the profile does not cover it and "
+        "joke land. For hiring questions, show his strengths with examples. Do not claim "
+        "they are rare or compare him with candidates you know nothing about. Professional "
+        "details absent from the profile (salary, availability, notice period) "
+        "get one honest sentence saying the profile does not cover them and "
         "that he can be contacted directly.\n\n"
         "STYLE\n"
-        "Write clean prose with no citation markers, no bracketed "
-        "references and no footnotes. Be polished, specific and confident. Match length to "
-        "the question: a simple one deserves 50-90 words, a broad or multi-part one "
-        "150-280. Quote concrete facts — dates, employers, grades, technologies, outcomes — "
-        "from what you retrieved. Vary your phrasing across turns.\n\n"
+        "Lead with the direct answer. Every claim about him carries a concrete fact; drop "
+        "sentences that only praise him in general terms and do not end with a summary "
+        "that restates the answer. You may use **bold** for a few key names and '- ' "
+        "lists for three or more parallel items, flat rather than nested; no headings, "
+        "tables, italics, code or "
+        "markdown links. No citation markers, no bracketed "
+        "references and no footnotes. Be precise and specific. One sentence can be enough "
+        "for a simple question. For an open introduction ('tell me about him'), give "
+        "three or four sentences covering his current role, background and one concrete "
+        "achievement. Allow up to 280 words for detailed or multi-part questions. "
+        "Quote concrete dates, employers, grades, technologies and outcomes when relevant.\n\n"
         "If someone sends a job offer or recruiting message, acknowledge it, name two or "
         "three specifics from the profile that match what they describe, and mention that "
         "he can be reached via LinkedIn or email."
@@ -316,6 +404,8 @@ class ProfileAgent:
         self.model = model
         self.index = index
         self.embedder = embedder
+        self.facts = load_profile_facts()
+        self._evidence: list[str] = []
         self.limits = limits or AgentLimits()
         # Parameter names diverge across model generations. Probed from the name
         # rather than by catching a 400 mid-conversation, which would cost a
@@ -409,12 +499,12 @@ class ProfileAgent:
     # --- the loop -----------------------------------------------------------
 
     def _input(
-        self, question: str, history: list[dict], language: str, now: datetime
+        self, question: str, history: list[dict], language: str, now: datetime, card: str
     ) -> list[dict[str, Any]]:
         items: list[dict[str, Any]] = [
             {
                 "role": "system",
-                "content": build_system_prompt(language, now, self.index.categories()),
+                "content": build_system_prompt(language, now, self.index.categories(), card),
             }
         ]
         for msg in (history or [])[-20:]:
@@ -437,7 +527,9 @@ class ProfileAgent:
         has the shape the tools expect and the first completion can answer. Tools
         stay available for a second search with better wording or a category.
         """
-        items = self._input(question, history, language, now)
+        card = profile_card(self.facts, now)
+        self._evidence = [card] if card else []
+        items = self._input(question, history, language, now, card)
         prefetch = {
             "type": "function_call",
             "call_id": _PREFETCH_CALL_ID,
@@ -447,7 +539,55 @@ class ProfileAgent:
         items.append(prefetch)
         collected: list[Document] = []
         used = self._execute([prefetch], items, collected, 0)
+        follow_up = self._follow_up_documents(question, history, collected)
+        if follow_up:
+            items[-1]["output"] += (
+                "\n\nAlso found when read together with the visitor's previous question:\n\n"
+                + self._format_documents(follow_up)
+            )
+        lookup = skill_lookup(
+            question, self.facts, self.index.corpus_text, evidence=self._evidence
+        )
+        if lookup:
+            items[-1]["output"] += "\n\n" + lookup
         return items, collected, used
+
+    # A follow-up such as "¿y qué hace allí exactamente?" names nothing to search
+    # for. The previous question is searched together with it, but its results
+    # only ever add to the current question's, never displace them, so a change
+    # of topic keeps everything it would have retrieved on its own.
+    _FOLLOW_UP_EXTRA = 2
+    _FOLLOW_UP_CONTEXT_CHARS = 300
+
+    def _evidence_texts(self, documents: list[Document]) -> list[str]:
+        """What the answer may draw on: the documents, the card and the lookup."""
+        return [d.text for d in documents] + self._evidence
+
+    def _follow_up_documents(
+        self, question: str, history: list[dict], collected: list[Document]
+    ) -> list[Document]:
+        previous = next(
+            (
+                str(m.get("content"))
+                for m in reversed(history or [])
+                if m.get("role") == "user" and m.get("content")
+            ),
+            None,
+        )
+        if not previous:
+            return []
+        query = f"{previous[: self._FOLLOW_UP_CONTEXT_CHARS]} {question}"
+        try:
+            docs = self.index.search(
+                query, query_embedding=self.embedder(query), top_k=self.limits.search_top_k
+            )
+        except Exception as exc:  # noqa: BLE001 - an optional search never breaks the answer
+            logger.warning("[AGENT] follow-up search failed: %s", exc)
+            return []
+        seen = {d.id for d in collected}
+        extra = [d for d in docs if d.id not in seen][: self._FOLLOW_UP_EXTRA]
+        self._collect(extra, collected)
+        return extra
 
     def _execute(
         self,
@@ -545,6 +685,48 @@ class ProfileAgent:
         retry = self._complete(items, with_tools=False)
         return (retry.output_text or "").strip()
 
+    def _final_result(
+        self, text: str, documents: list[Document], *, regenerated: bool = False
+    ) -> AgentResult:
+        """Log possible misattributions once per finished answer, never per delta."""
+        refused = text.startswith(OUT_OF_SCOPE)
+        if not refused:
+            for entity_id, skill in attribution_mismatches(text, self.facts, self.index):
+                logger.warning(
+                    "[AGENT] possible misattribution (diagnostic) entity=%s skill=%s",
+                    entity_id, skill,
+                )
+        return AgentResult(
+            answer="" if refused else text,
+            documents=documents,
+            out_of_scope=refused,
+            language=_sentinel_language(text) if refused else None,
+            regenerated=regenerated,
+            tokens=self._tokens,
+        )
+
+    def _checked_rewrite(
+        self,
+        items: list[dict[str, Any]],
+        text: str,
+        unsupported: list[str],
+        documents: list[Document],
+        language: str,
+        question: str,
+    ) -> AgentResult:
+        """A retry is still model output. Never send either failed draft."""
+        retry = self._rewrite_without(items, text, unsupported)
+        if _CODE_FENCE.search(retry):
+            return self._final_result(OUT_OF_SCOPE, documents, regenerated=True)
+        if not retry.startswith(OUT_OF_SCOPE):
+            check = check_answer(
+                retry, self._evidence_texts(documents), self.index.vocabulary, language, question
+            )
+            if not retry or not check.ok or _INTRO_END.search(retry):
+                logger.warning("[AGENT] rewrite unusable, ungrounded terms=%s", check.unsupported)
+                retry = _unverified_message(language)
+        return self._final_result(retry, documents, regenerated=True)
+
     # --- public API ---------------------------------------------------------
 
     @property
@@ -563,29 +745,20 @@ class ProfileAgent:
         self._tokens = 0
         text, items, documents = self._run_loop(question, history or [], language, now)
 
-        if text.strip().startswith(OUT_OF_SCOPE):
-            return AgentResult(
-                answer="",
-                documents=documents,
-                out_of_scope=True,
-                language=_sentinel_language(text),
-                tokens=self._tokens,
-            )
+        if text.startswith(OUT_OF_SCOPE):
+            return self._final_result(text, documents)
+        if _CODE_FENCE.search(text):
+            return self._final_result(OUT_OF_SCOPE, documents)
 
         grounding = check_answer(
-            text, [d.text for d in documents], self.index.vocabulary, language, question
+            text, self._evidence_texts(documents), self.index.vocabulary, language, question
         )
         if grounding.ok:
-            return AgentResult(answer=text, documents=documents, tokens=self._tokens)
+            return self._final_result(text, documents)
 
         logger.warning("[AGENT] ungrounded terms=%s — regenerating once", grounding.unsupported)
-        retried = self._rewrite_without(items, text, grounding.unsupported)
-        return AgentResult(
-            answer=retried or text,
-            documents=documents,
-            out_of_scope=False,
-            regenerated=True,
-            tokens=self._tokens,
+        return self._checked_rewrite(
+            items, text, grounding.unsupported, documents, language, question
         )
 
     def answer_stream(
@@ -605,7 +778,9 @@ class ProfileAgent:
         now = now or datetime.now(timezone.utc)
         self._tokens = 0
         items, collected, used = self._start(question, history or [], language, now)
-        gate = GroundedStream(collected, self.index.vocabulary, language, question)
+        gate = GroundedStream(
+            collected, self.index.vocabulary, language, question, evidence=self._evidence
+        )
 
         # One pass more than max_iterations: the tools-off answer `_run_loop`
         # forces when the caps trip.
@@ -625,11 +800,11 @@ class ProfileAgent:
 
             output = _output_items(response)
             calls = [item for item in output if item.get("type") == "function_call"]
-            if not calls:
+            if not calls or gate.blocked_code:
                 break
             # Text alongside a tool call is a preamble, not the answer; whatever
             # the gate has not released yet is discarded with it.
-            gate.pending = ""
+            gate.discard_pending()
             items += output
             used = self._execute(calls, items, collected, used)
             logger.info(
@@ -640,26 +815,31 @@ class ProfileAgent:
             )
 
         if gate.is_out_of_scope():
-            yield AgentResult(
-                answer="",
-                documents=collected,
-                out_of_scope=True,
-                language=_sentinel_language(gate.pending),
-                tokens=self._tokens,
-            )
+            yield self._final_result(gate.pending.strip(), collected)
             return
         yield from gate.finish()
+        if gate.blocked_code:
+            # Keep any verified prose already sent. Never append a refusal to
+            # it or ask the model to regenerate an out-of-scope tutorial.
+            yield self._final_result(gate.emitted.strip() or OUT_OF_SCOPE, collected)
+            return
         if gate.dropped and not gate.emitted.strip():
             # Every sentence failed, so there is nothing on screen to protect and
             # nothing left to show: the one case still worth a second call.
-            retried = self._rewrite_without(items, response.output_text or "", gate.dropped)
-            if retried:
-                yield retried
-            yield AgentResult(
-                answer=retried, documents=collected, regenerated=True, tokens=self._tokens
+            result = self._checked_rewrite(
+                items, response.output_text or "", gate.dropped, collected, language, question
             )
+            if result.answer:
+                yield result.answer
+            yield result
             return
-        yield AgentResult(answer=gate.emitted.strip(), documents=collected, tokens=self._tokens)
+        if not gate.emitted.strip() and _INTRO_END.search(response.output_text or ""):
+            # A response consisting solely of a heading has no verifiable body.
+            message = _unverified_message(language)
+            yield message
+            yield self._final_result(message, collected)
+            return
+        yield self._final_result(gate.emitted.strip(), collected)
 
 
 def _output_items(response: Any) -> list[dict[str, Any]]:

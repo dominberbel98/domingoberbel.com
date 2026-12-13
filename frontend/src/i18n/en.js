@@ -20,10 +20,20 @@ export const t = {
   app: {
     brand: "NEURAL_LINK_DS_V1.0",
     loadingSection: "Loading…",
+    sectionError: "This section could not load. Reload the page to try again.",
     pageHeading: "Domingo Berbel — Data Scientist",
     owner: "DOMINGO BERBEL",
-    workspace: "DS_WORKSPACE",
-    session: "SESSION: DATA_EXPLORER",
+    // Who this is, at the top of the menu. It read "DS_WORKSPACE / SESSION:
+    // DATA_EXPLORER", which said nothing, and the site had no link to the
+    // owner's profiles anywhere outside the chat.
+    role: "Data Scientist",
+    focus: "Madrid · ML · RAG · LLM agents",
+    links: {
+      label: "Profiles and contact",
+      linkedin: "LinkedIn",
+      github: "GitHub",
+      email: "Email",
+    },
     menuLabel: "Menu",
     /*
       What the site is, for someone who just landed on it.
@@ -101,6 +111,10 @@ export const t = {
     placeholder: "ASK ABOUT MODELS, TOOLS, OR EXPERIENCE...",
     placeholderShort: "Ask about my experience…",
     send: "Send",
+    // While an answer streams, the send button stops it instead.
+    stop: "Stop",
+    stopped: "Stopped.",
+    retry: "Retry",
     connectionError: "Could not reach the backend.",
 
     // The opening message, before anyone has asked anything. Written as one

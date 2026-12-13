@@ -77,12 +77,17 @@ const CrtTooltip = ({ active, payload, label }) => {
 };
 
 /* ════════ Product card ════════ */
-function ProductCard({ product, selected, onToggle, similarity }) {
+// In the catalogue a card is a toggle (`selected`); in the recommendations it
+// opens its explanation (`expanded`). Each state is announced as what it is.
+function ProductCard({ product, selected, onToggle, similarity, expanded }) {
   const tr = useT();
   const color = CATEGORY_COLOR[product.category] || GREEN;
   return (
     <button
+      type="button"
       onClick={() => onToggle?.(product.id)}
+      aria-pressed={selected === undefined ? undefined : Boolean(selected)}
+      aria-expanded={expanded}
       className={`relative text-left w-full border rounded p-3 bg-black/30 transition-all group ${
         selected
           ? "border-[#00FF41]/60 shadow-[0_0_12px_rgba(0,255,65,0.25)]"
@@ -191,8 +196,11 @@ function ExplainPanel({ profile, item, vocab, breakdown }) {
   if (!profile || !item) return null;
   const tfidfDim = breakdown.tfidf_dims;
 
-  // contributions per dimension
-  const contribs = profile.map((p, i) => p * item[i]);
+  // Contributions per dimension. `profile` is a Float32Array (meanVec), and a
+  // typed array's own .map() can only return numbers: mapping it to the
+  // { term, v } objects below turned every one into NaN, so no term survived
+  // the filter and the panel never showed why an item was recommended.
+  const contribs = Array.from(profile, (p, i) => p * item[i]);
   const tfidfContrib = contribs.slice(0, tfidfDim);
   const catContrib = contribs.slice(tfidfDim, tfidfDim + breakdown.category_dims).reduce((a, b) => a + b, 0);
   const numContrib = contribs.slice(tfidfDim + breakdown.category_dims).reduce((a, b) => a + b, 0);
@@ -354,7 +362,7 @@ export default function ModelosRecomendacion() {
                 <input type="checkbox" checked={useMmr} onChange={(e) => setUseMmr(e.target.checked)} className="accent-[#00FF41]" />
                 MMR diversity
               </label>
-              <div className="flex items-center gap-2 text-[0.84rem] font-headline uppercase text-[#00FF41]/70">
+              <label className="flex items-center gap-2 text-[0.84rem] font-headline uppercase text-[#00FF41]/70">
                 top_N
                 <input
                   type="range" min={3} max={10} step={1} value={topN}
@@ -362,7 +370,7 @@ export default function ModelosRecomendacion() {
                   className="w-24 h-1 appearance-none bg-[#00FF41]/20 rounded outline-none accent-[#00FF41]"
                 />
                 <span className="text-[#00FF41] font-bold tabular-nums">{topN}</span>
-              </div>
+              </label>
             </div>
           </div>
 
@@ -395,9 +403,12 @@ export default function ModelosRecomendacion() {
                 <div className="space-y-2 max-h-[520px] overflow-y-auto scrollbar-hide pr-1">
                   {recommendations.map((r) => (
                     <div key={r.id}>
-                      <div onClick={() => setExplainId((id) => (id === r.id ? null : r.id))} className="cursor-pointer">
-                        <ProductCard product={r} similarity={r.similarity} />
-                      </div>
+                      <ProductCard
+                        product={r}
+                        similarity={r.similarity}
+                        expanded={explainId === r.id}
+                        onToggle={() => setExplainId((id) => (id === r.id ? null : r.id))}
+                      />
                       {explainId === r.id && profileVec && (
                         <ExplainPanel
                           profile={profileVec}

@@ -45,3 +45,6 @@ data/kb/
 embeddings_cache.previous.json
 backend/embeddings_cache.previous.json
 backend/vocabulary.json
+backend/profile_facts.json
+
+.mesa/

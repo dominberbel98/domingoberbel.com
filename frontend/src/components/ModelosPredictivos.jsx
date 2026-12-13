@@ -57,11 +57,15 @@ function ChampionProb({ data }) {
 /* ═══════════ 2. PROJECTED POINTS with confidence ═══════════ */
 function ProjectedPoints({ data }) {
   const tr = useT();
-  const chartData = data.map((t) => ({
+  // `data` arrives sorted by projected points, so the index is the projected
+  // position. The zone comes from that, as in the projected table beside it:
+  // colouring by the current position made a team projected 15th show red here
+  // and neutral there.
+  const chartData = data.map((t, i) => ({
     ...t,
-    errorLow: t.mc.pointsMean - t.mc.pointsP10,
-    errorHigh: t.mc.pointsP90 - t.mc.pointsMean,
-    zone: zoneForPosition(t.currentPosition),
+    // Asymmetric 80% interval: [below the mean, above the mean].
+    errorRange: [t.mc.pointsMean - t.mc.pointsP10, t.mc.pointsP90 - t.mc.pointsMean],
+    zone: zoneForPosition(i + 1),
   }));
 
   return (
@@ -93,7 +97,7 @@ function ProjectedPoints({ data }) {
             {chartData.map((t, i) => (
               <Cell key={i} fill={ZONE_COLORS[t.zone]} fillOpacity={0.65} />
             ))}
-            <ErrorBar dataKey="errorHigh" direction="right" width={4} stroke={GREEN} strokeOpacity={0.5} />
+            <ErrorBar dataKey="errorRange" direction="x" width={4} stroke={GREEN} strokeOpacity={0.5} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>

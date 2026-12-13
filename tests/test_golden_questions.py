@@ -26,35 +26,17 @@ import os
 import numpy as np
 import pytest
 
+from app.services.agent import TOOLS
 from app.services.rag_service import (
     detect_language,
     is_contact_request,
     is_greeting,
     is_inappropriate,
 )
-from app.services.retrieval import Document, RetrievalIndex
-from scripts.build_kb import iter_entities, parse_frontmatter, render_entity
+from app.services.retrieval import RetrievalIndex
 
 REPO_CACHE = "embeddings_cache.json"
 REPO_VOCAB = "data/kb/vocabulary.json"
-
-
-@pytest.fixture(scope="module")
-def corpus_index(real_profile):
-    """The real corpus, indexed without vectors. Offline, no API key."""
-    documents = []
-    for entity, category in iter_entities(real_profile):
-        meta, body = parse_frontmatter(render_entity(entity, category))
-        documents.append(
-            Document(
-                id=meta["id"],
-                category=meta["category"],
-                title=meta["title"],
-                text=body.strip(),
-                embedding=None,
-            )
-        )
-    return RetrievalIndex(documents, vocabulary=frozenset(real_profile.vocabulary()))
 
 
 @pytest.fixture(scope="module")
@@ -100,6 +82,32 @@ def test_english_question_retrieves_the_right_entity(corpus_index, question, exp
     assert expected_id in ids, f"{expected_id!r} not in {ids}"
 
 
+def test_each_skill_retrieves_its_group_without_embeddings(corpus_index, real_profile):
+    for category in real_profile.skills.CATEGORIES:
+        for skill in getattr(real_profile.skills, category):
+            docs = corpus_index.search(skill, query_embedding=None, top_k=6)
+            assert f"skills:{category}" in {d.id for d in docs}, skill
+
+
+def test_linux_and_bash_retrieve_both_groups(corpus_index):
+    docs = corpus_index.search("Is he comfortable with Linux and Bash?", query_embedding=None)
+    assert {"skills:cloud", "skills:programming"} <= {d.id for d in docs}
+
+
+def test_repeated_degree_titles_do_not_crowd_out_the_current_role(corpus_index):
+    # Also covered with live embeddings below. Repeating the full master's
+    # title in each skill line pushed the current role out of the BM25 top six.
+    docs = corpus_index.search("¿Qué experiencia tiene en Data Science?", query_embedding=None, top_k=6)
+    assert "role:data-equity" in {doc.id for doc in docs}
+
+
+def test_every_corpus_category_is_available_in_the_search_and_list_tools(corpus_index):
+    for tool in TOOLS:
+        if tool["name"] in ("search_profile", "list_entities"):
+            categories = tool["parameters"]["properties"]["category"]["enum"]
+            assert set(corpus_index.categories()) <= set(categories)
+
+
 # --- tier 2: needs dense retrieval ------------------------------------------
 #
 # Two kinds of question land here. Spanish ones, because the corpus is English
@@ -128,9 +136,18 @@ def test_semantic_question_retrieves_the_right_entity(live_index, embedder, ques
     assert expected_id in ids, f"{expected_id!r} not in {ids}"
 
 
-def test_the_live_index_uses_the_configured_embedding_model(live_index):
+def test_the_live_index_matches_the_generated_corpus(live_index, real_profile, corpus_index):
     assert live_index.model == "gemini-embedding-2"
-    assert len(live_index) == 33
+    assert live_index.vocabulary == corpus_index.vocabulary
+    # A renamed or rewritten entry can leave the document count unchanged.
+    assert sorted(i for i, _ in live_index.list_entities()) == sorted(real_profile.entity_ids())
+    for entity_id, title in corpus_index.list_entities():
+        actual = live_index.get(entity_id)
+        expected = corpus_index.get(entity_id)
+        assert actual.title == title
+        assert actual.category == expected.category
+        assert actual.text == expected.text, entity_id
+        assert actual.embedding is not None, entity_id
 
 
 # --- language detection over the real questions ------------------------------

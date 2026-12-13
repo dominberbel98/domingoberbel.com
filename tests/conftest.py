@@ -116,3 +116,24 @@ def real_profile(repo_root):
 @pytest.fixture
 def sample_role(small_profile):
     return small_profile.roles[0]
+
+
+@pytest.fixture(scope="module")
+def corpus_index(real_profile):
+    """The real corpus, indexed without vectors. Offline, no API key."""
+    from app.services.retrieval import Document, RetrievalIndex
+    from scripts.build_kb import iter_entities, parse_frontmatter, render_entity
+
+    documents = []
+    for entity, category in iter_entities(real_profile):
+        meta, body = parse_frontmatter(render_entity(entity, category))
+        documents.append(
+            Document(
+                id=meta["id"],
+                category=meta["category"],
+                title=meta["title"],
+                text=body.strip(),
+                embedding=None,
+            )
+        )
+    return RetrievalIndex(documents, vocabulary=frozenset(real_profile.vocabulary()))

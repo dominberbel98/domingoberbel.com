@@ -17,6 +17,12 @@ def test_rejects_duplicate_entity_ids(minimal_profile):
         Profile.from_mapping(minimal_profile)
 
 
+def test_rejects_a_bare_id_that_would_hide_a_skills_document(minimal_profile):
+    minimal_profile["projects"][0]["id"] = "programming"
+    with pytest.raises(ProfileError, match="duplicate id: programming"):
+        Profile.from_mapping(minimal_profile)
+
+
 def test_rejects_two_current_roles(minimal_profile):
     extra = dict(minimal_profile["roles"][0])
     extra["id"] = "second-current"
@@ -130,3 +136,11 @@ def test_load_profile_reports_the_offending_field(tmp_path):
 def test_load_profile_reports_a_missing_file(tmp_path):
     with pytest.raises(ProfileError, match="not found"):
         load_profile(tmp_path / "nope.yml")
+
+
+def test_vocabulary_allows_the_initials_of_a_long_institution_name(repo_root):
+    # The model writes "UCM"; flagged as ungrounded, it cost a correct grades list.
+    vocab = load_profile(repo_root / "data" / "profile.yml").vocabulary()
+    assert "UCM" in vocab
+    # Two-letter initials are too ambiguous to allow ("US" for Universidad de Sevilla).
+    assert "US" not in vocab

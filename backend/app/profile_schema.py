@@ -196,13 +196,9 @@ class Profile(_Strict):
         # `get_entity("data-equity")` should not have to know which category it
         # landed in, so reuse across categories is rejected too.
         seen: set[str] = set()
-        raw_ids = (
-            [r.id for r in self.roles]
-            + [e.id for e in self.education]
-            + [p.id for p in self.projects]
-            + [c.id for c in self.certifications]
-        )
-        for raw in raw_ids:
+        # Generated entities such as skills:cloud also have bare lookup ids.
+        for entity_id in self.entity_ids():
+            raw = entity_id.split(":", 1)[1]
             if raw in seen:
                 problems.append(f"duplicate id: {raw}")
             seen.add(raw)
@@ -281,6 +277,8 @@ class Profile(_Strict):
         ids += [f"certification:{c.id}" for c in self.certifications]
         ids.append("languages:spoken")
         ids += [f"narrative:{key}" for key, _ in self.narrative.items()]
+        # One skills document per non-empty category (see build_kb.skill_groups).
+        ids += [f"skills:{c}" for c in self.skills.CATEGORIES if getattr(self.skills, c)]
         return ids
 
     def vocabulary(self) -> set[str]:
@@ -301,6 +299,11 @@ class Profile(_Strict):
             vocab.update(role.stack)
         for edu in self.education:
             vocab.add(edu.institution)
+            # "UCM" for Universidad Complutense de Madrid: the model abbreviates,
+            # and the grounding check dropped a correct grades list for it.
+            initials = "".join(w[0] for w in edu.institution.split() if w[0].isupper())
+            if len(initials) >= 3:
+                vocab.add(initials)
         for project in self.projects:
             vocab.add(project.name)
             vocab.update(project.stack)

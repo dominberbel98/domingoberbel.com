@@ -7,8 +7,9 @@
  * last answer, which is both more honest and more interesting.
  *
  * This is a 20-line publish/subscribe rather than context or a state library:
- * Chat is the only publisher, the footer the only subscriber, and threading a
- * setter through App into Chat would touch more code than the feature is worth.
+ * Chat is the only publisher, App (the footer and the thumbs-up) the only
+ * subscriber, and threading a setter through App into Chat would touch more
+ * code than the feature is worth.
  */
 
 const listeners = new Set();
@@ -19,6 +20,12 @@ let state = {
   chatModel: null,
   lastLatencyMs: null,  // wall time of the most recent answer
   firstTokenMs: null,   // time to first streamed token
+  // True only while an answer is streaming. The footer said RUNNING_INFERENCE
+  // all the time, which was decoration posing as status.
+  generating: false,
+  // Answers that completed without an error or a stop. lastLatencyMs changes on
+  // failures too, so it cannot tell a good answer from a broken one.
+  answeredOk: 0,
 };
 
 export function getTelemetry() {
