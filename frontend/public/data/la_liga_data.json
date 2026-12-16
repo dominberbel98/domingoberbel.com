@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T06:20:37.043326+00:00",
+  "updatedAt": "2026-12-16T02:33:55.753787+00:00",
   "season": "2026",
   "matchday": 23,
   "seasonStart": "2026-08-16",
@@ -268,7 +268,7 @@
     {
       "position": 13,
       "playedGames": 16,
-      "form": "DDWDW",
+      "form": "DDDWD",
       "won": 4,
       "draw": 6,
       "lost": 6,
@@ -331,7 +331,7 @@
     {
       "position": 16,
       "playedGames": 16,
-      "form": "LLLDL",
+      "form": "DLLLD",
       "won": 2,
       "draw": 8,
       "lost": 6,
@@ -435,6 +435,22 @@
     }
   ],
   "results": [
+    {
+      "id": 564778,
+      "utcDate": "2026-12-14T20:00:00Z",
+      "status": "FINISHED",
+      "matchday": 16,
+      "homeId": 80,
+      "homeName": "Espanyol",
+      "homeCrest": "https://sportsrc.org/img/score/80.png",
+      "awayId": 558,
+      "awayName": "Celta",
+      "awayCrest": "https://sportsrc.org/img/score/558.png",
+      "homeGoals": 1,
+      "awayGoals": 1,
+      "winner": "DRAW",
+      "live": false
+    },
     {
       "id": 564780,
       "utcDate": "2026-12-13T20:00:00Z",
