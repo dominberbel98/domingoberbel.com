@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-20T08:39:41.043338+00:00",
+  "updatedAt": "2026-12-20T15:08:56.302591+00:00",
   "season": "2026",
   "matchday": 23,
   "seasonStart": "2026-08-16",
@@ -7,7 +7,7 @@
   "state": {
     "phase": "in_progress",
     "matchday": 23,
-    "matchesPlayed": 166,
+    "matchesPlayed": 167,
     "maxGamesPlayed": 18,
     "totalMatchdays": 38,
     "lowConfidence": false
@@ -268,6 +268,27 @@
     {
       "position": 13,
       "playedGames": 17,
+      "form": "LLWWL",
+      "won": 5,
+      "draw": 4,
+      "lost": 8,
+      "points": 19,
+      "goalsFor": 19,
+      "goalsAgainst": 31,
+      "goalDifference": -12,
+      "teamId": 87,
+      "teamName": "Rayo Vallecano de Madrid",
+      "teamShortName": "Rayo Vallecano",
+      "teamCrest": "https://sportsrc.org/img/score/87.png",
+      "apiPosition": 13,
+      "zone": "mid",
+      "winRate": 29.4,
+      "drawRate": 23.5,
+      "lossRate": 47.1
+    },
+    {
+      "position": 14,
+      "playedGames": 17,
       "form": "LLWDW",
       "won": 5,
       "draw": 4,
@@ -280,32 +301,11 @@
       "teamName": "CA Osasuna",
       "teamShortName": "Osasuna",
       "teamCrest": "https://sportsrc.org/img/score/79.png",
-      "apiPosition": 13,
+      "apiPosition": 14,
       "zone": "mid",
       "winRate": 29.4,
       "drawRate": 23.5,
       "lossRate": 47.1
-    },
-    {
-      "position": 14,
-      "playedGames": 16,
-      "form": "LLWWL",
-      "won": 5,
-      "draw": 3,
-      "lost": 8,
-      "points": 18,
-      "goalsFor": 18,
-      "goalsAgainst": 30,
-      "goalDifference": -12,
-      "teamId": 87,
-      "teamName": "Rayo Vallecano de Madrid",
-      "teamShortName": "Rayo Vallecano",
-      "teamCrest": "https://sportsrc.org/img/score/87.png",
-      "apiPosition": 14,
-      "zone": "mid",
-      "winRate": 31.3,
-      "drawRate": 18.8,
-      "lossRate": 50.0
     },
     {
       "position": 15,
@@ -414,14 +414,14 @@
     },
     {
       "position": 20,
-      "playedGames": 16,
+      "playedGames": 17,
       "form": "LLLLL",
       "won": 0,
-      "draw": 5,
+      "draw": 6,
       "lost": 11,
-      "points": 5,
-      "goalsFor": 13,
-      "goalsAgainst": 40,
+      "points": 6,
+      "goalsFor": 14,
+      "goalsAgainst": 41,
       "goalDifference": -27,
       "teamId": 84,
       "teamName": "Málaga CF",
@@ -430,8 +430,8 @@
       "apiPosition": 20,
       "zone": "relegation",
       "winRate": 0.0,
-      "drawRate": 31.3,
-      "lossRate": 68.8
+      "drawRate": 35.3,
+      "lossRate": 64.7
     }
   ],
   "results": [
